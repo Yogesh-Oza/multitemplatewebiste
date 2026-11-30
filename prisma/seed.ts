@@ -4,10 +4,28 @@ import {
   seedGovernanceForSubdomain,
   seedGovernanceDemoForSubdomain,
 } from '../src/lib/governance-default-seed';
+import {
+  DEFAULT_SUBSCRIPTION_DAYS,
+  DEFAULT_TRIAL_DAYS,
+  DEFAULT_WHATSAPP_TEMPLATE,
+} from '../src/lib/subscription';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  await prisma.platformSettings.upsert({
+    where: { key: 'default' },
+    update: {},
+    create: {
+      key: 'default',
+      trialDays: DEFAULT_TRIAL_DAYS,
+      defaultSubscriptionDays: DEFAULT_SUBSCRIPTION_DAYS,
+      whatsappNumber: '',
+      whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+    },
+  });
+  console.log('Seeded PlatformSettings');
+
   const isProd = process.env.NODE_ENV === 'production';
   let username = process.env.ADMIN_USERNAME;
   let email = process.env.ADMIN_EMAIL;

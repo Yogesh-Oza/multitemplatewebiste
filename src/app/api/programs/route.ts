@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getSubdomainId, validateSubdomain } from '@/lib/subdomain';
+import { subdomainValidationError, validateSubdomain } from '@/lib/subdomain';
 import { logCrudActivity } from '@/lib/activity-log-helper';
 
 export async function GET(request: NextRequest) {
   try {
-    const { isValid, subdomainId } = await validateSubdomain(request);
+    const result = await validateSubdomain(request);
+    const { isValid, subdomainId } = result;
     
     if (!isValid) {
-      return NextResponse.json({ 
-        message: 'Invalid or inactive subdomain' 
-      }, { status: 404 });
+      return subdomainValidationError(result);
     }
 
     const programs = await prisma.program.findMany({
@@ -30,12 +29,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { isValid, subdomainId } = await validateSubdomain(request);
+    const result = await validateSubdomain(request);
+    const { isValid, subdomainId } = result;
     
     if (!isValid) {
-      return NextResponse.json({ 
-        message: 'Invalid or inactive subdomain' 
-      }, { status: 404 });
+      return subdomainValidationError(result);
     }
 
     const body = await request.json();

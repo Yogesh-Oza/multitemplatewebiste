@@ -22,14 +22,18 @@ import {
   Search,
   Filter,
   X,
-  FileText
+  FileText,
+  KeyRound,
+  CreditCard
 } from 'lucide-react';
 import Link from 'next/link';
 import UserManagementModal from '@/components/admin/user-management-modal';
 import SubdomainManagementModal from '@/components/admin/subdomain-management-modal';
 import SubdomainRegisterModal from '@/components/admin/subdomain-register-modal';
 import ConfirmationModal from '@/components/admin/confirmation-modal';
+import ActivationCodeModal from '@/components/admin/activation-code-modal';
 import { useVillageData } from '@/hooks/useVillageData';
+import { getSubscriptionStatus } from '@/lib/subscription-access';
 
 interface AdminUser {
   id: string;
@@ -58,6 +62,8 @@ interface Subdomain {
   adminUsername: string;
   status: string;
   isActive: boolean;
+  trialEndsAt?: string | null;
+  subscriptionEndsAt?: string | null;
   createdAt: string;
 }
 
@@ -95,6 +101,13 @@ export default function SuperAdminPage() {
   });
   
   const [subdomainRegisterModal, setSubdomainRegisterModal] = useState(false);
+  const [activationModal, setActivationModal] = useState<{
+    isOpen: boolean;
+    subdomain: Subdomain | null;
+  }>({
+    isOpen: false,
+    subdomain: null,
+  });
   
   // Confirmation modal states
   const [confirmationModal, setConfirmationModal] = useState<{
@@ -211,6 +224,20 @@ export default function SuperAdminPage() {
       case 'pending': return 'bg-yellow-500';
       default: return 'bg-gray-500';
     }
+  };
+
+  const getSubscriptionBadge = (subdomain: Subdomain) => {
+    const status = getSubscriptionStatus({
+      trialEndsAt: subdomain.trialEndsAt,
+      subscriptionEndsAt: subdomain.subscriptionEndsAt,
+    });
+    if (status === 'active') {
+      return { label: 'Paid (unlocked)', className: 'bg-emerald-100 text-emerald-800' };
+    }
+    if (status === 'trial') {
+      return { label: 'Trial (locked)', className: 'bg-sky-100 text-sky-800' };
+    }
+    return { label: 'Expired (locked)', className: 'bg-amber-100 text-amber-800' };
   };
 
   // Filter functions
@@ -357,6 +384,12 @@ export default function SuperAdminPage() {
               <p className="text-gray-600 mt-1">Manage users and subdomains</p>
             </div>
             <div className="flex items-center space-x-4">
+              <Link href="/super-admin/settings">
+                <Button variant="outline">
+                  <CreditCard className="h-4 w-4 mr-2" />
+                  Subscription Settings
+                </Button>
+              </Link>
               <Link href="/" className="text-gray-600 hover:text-gray-900">
                 <Button variant="outline">Back to Site</Button>
               </Link>
@@ -834,12 +867,15 @@ export default function SuperAdminPage() {
                       <th className="text-left py-3 px-4">Subdomain</th>
                       <th className="text-left py-3 px-4">Contact</th>
                       <th className="text-left py-3 px-4">Status</th>
+                      <th className="text-left py-3 px-4">Subscription</th>
                       <th className="text-left py-3 px-4">Created</th>
                       <th className="text-left py-3 px-4">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {sortedSubdomains.map((subdomain) => (
+                    {sortedSubdomains.map((subdomain) => {
+                      const subBadge = getSubscriptionBadge(subdomain);
+                      return (
                       <tr key={subdomain.id} className="border-b hover:bg-gray-50">
                         <td className="py-3 px-4">
                           <div>
@@ -863,6 +899,16 @@ export default function SuperAdminPage() {
                             {subdomain.status}
                           </Badge>
                         </td>
+                        <td className="py-3 px-4">
+                          <Badge className={subBadge.className}>{subBadge.label}</Badge>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {subdomain.subscriptionEndsAt
+                              ? `Paid until ${new Date(subdomain.subscriptionEndsAt).toLocaleDateString()}`
+                              : subdomain.trialEndsAt
+                                ? `Trial until ${new Date(subdomain.trialEndsAt).toLocaleDateString()}`
+                                : '—'}
+                          </p>
+                        </td>
                         <td className="py-3 px-4 text-sm text-gray-500">
                           {new Date(subdomain.createdAt).toLocaleDateString()}
                         </td>
@@ -884,6 +930,17 @@ export default function SuperAdminPage() {
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-emerald-700"
+                              onClick={() =>
+                                setActivationModal({ isOpen: true, subdomain })
+                              }
+                              title="Generate activation code"
+                            >
+                              <KeyRound className="h-4 w-4" />
+                            </Button>
                             {canDelete && (
                               <Button 
                                 size="sm" 
@@ -898,10 +955,10 @@ export default function SuperAdminPage() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                    )})}
                     {filteredSubdomains.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-gray-500">
+                        <td colSpan={7} className="py-8 text-center text-gray-500">
                           No subdomains found matching your criteria.
                         </td>
                       </tr>
@@ -968,6 +1025,13 @@ export default function SuperAdminPage() {
         isOpen={subdomainRegisterModal}
         onClose={() => setSubdomainRegisterModal(false)}
         onSubdomainCreated={handleSubdomainUpdated}
+      />
+
+      <ActivationCodeModal
+        isOpen={activationModal.isOpen}
+        onClose={() => setActivationModal({ isOpen: false, subdomain: null })}
+        subdomain={activationModal.subdomain}
+        canGenerate={canDelete}
       />
 
       {/* Confirmation Modal */}

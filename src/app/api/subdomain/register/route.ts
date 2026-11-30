@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { applyDefaultGovernanceTemplateToSubdomain } from '@/lib/apply-default-governance-template';
 import { sendSubdomainEmail } from '@/lib/email';
 import { generatePassword } from '@/lib/utils';
+import { computeTrialEndsAt } from '@/lib/subscription';
 import bcrypt from 'bcryptjs';
 
 export async function POST(request: NextRequest) {
@@ -138,6 +139,7 @@ export async function POST(request: NextRequest) {
     
     // Hash the password before storing
     const hashedPassword = await bcrypt.hash(adminPassword, 12);
+    const trialEndsAt = await computeTrialEndsAt();
 
     // Create subdomain record and admin user in a transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -161,7 +163,8 @@ export async function POST(request: NextRequest) {
           adminUsername,
            adminPassword: hashedPassword, // Store hashed password
            status: 'active', // Immediately activated
-           isActive: true
+           isActive: true,
+           trialEndsAt,
         }
       });
 

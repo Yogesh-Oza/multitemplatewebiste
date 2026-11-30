@@ -15,6 +15,7 @@
     "db:reset": "prisma migrate reset",
     "db:deploy": " prisma db push && prisma generate ",
     "migrate:communications": "node scripts/migrate-communications.cjs",
+    "migrate:subscription-trials": "tsx scripts/migrate-subscription-trials.ts",
     "migrate:s3:inventory": "tsx scripts/migrate-blob-to-s3.ts --mode=dry-run",
     "migrate:s3:copy": "tsx scripts/migrate-blob-to-s3.ts --mode=copy-only",
     "migrate:s3:rewrite": "tsx scripts/migrate-blob-to-s3.ts --mode=rewrite-only",

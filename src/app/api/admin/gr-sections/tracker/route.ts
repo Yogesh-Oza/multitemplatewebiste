@@ -8,6 +8,7 @@ import {
   getSectionById,
   getSubsection,
 } from '@/lib/gr-sections';
+import { guardGrSectionMutation } from '@/lib/subscription-gr-guard';
 
 export async function GET(request: NextRequest) {
   try {
@@ -91,6 +92,9 @@ export async function PUT(request: NextRequest) {
     if (!sectionId || !subSectionId) {
       return NextResponse.json({ error: 'sectionId and subSectionId required' }, { status: 400 });
     }
+
+    const blocked = await guardGrSectionMutation(subdomainId, sectionId);
+    if (blocked) return blocked;
 
     const match = getSubsection(sectionId, subSectionId);
     if (!match) {

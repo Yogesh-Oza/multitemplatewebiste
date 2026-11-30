@@ -6,6 +6,7 @@ import { sendSubdomainEmail } from '@/lib/email';
 import { generatePassword } from '@/lib/utils';
 import { isSuperAdmin } from '@/lib/auth-helpers';
 import { applyDefaultGovernanceTemplateToSubdomain } from '@/lib/apply-default-governance-template';
+import { computeTrialEndsAt } from '@/lib/subscription';
 
 export async function GET(request: NextRequest) {
   try {
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
 
     // Clean phone number
     const cleanPhone = phone.replace(/\D/g, '');
+    const trialEndsAt = await computeTrialEndsAt();
 
     // Create subdomain record and admin user in a transaction
     const result = await prisma.$transaction(async (tx) => {
@@ -93,7 +95,8 @@ export async function POST(request: NextRequest) {
           adminUsername,
           adminPassword: hashedPassword,
           status,
-          isActive
+          isActive,
+          trialEndsAt,
         }
       });
 
