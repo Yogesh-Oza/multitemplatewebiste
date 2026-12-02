@@ -782,6 +782,9 @@ model Subdomain {
   trialEndsAt      DateTime?
   /// Paid subscription ends at this time (null until first activation)
   subscriptionEndsAt DateTime?
+  /// When set by super admin, public village site shows a blocked page
+  adminBlockedAt   DateTime?
+  adminBlockReason String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

@@ -69,6 +69,7 @@ export {
   getEffectiveEndDate,
   getSubscriptionStatus,
   hasPremiumAccess,
+  isAdminBlocked,
   isFreeAdminRoute,
   isFreeApiPath,
   isFreeAdminNavHref,

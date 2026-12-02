@@ -2,11 +2,12 @@
  * Client-safe subscription access helpers (no Node crypto / Prisma).
  */
 
-export type SubscriptionStatus = 'trial' | 'active' | 'expired';
+export type SubscriptionStatus = 'trial' | 'active' | 'expired' | 'blocked';
 
 export type SubscriptionFields = {
   trialEndsAt?: Date | string | null;
   subscriptionEndsAt?: Date | string | null;
+  adminBlockedAt?: Date | string | null;
 };
 
 /** Only GR §1 Home stays free without subscription */
@@ -29,7 +30,12 @@ export function getEffectiveEndDate(subdomain: SubscriptionFields, now = new Dat
  * Premium (paid) access only — trial does NOT unlock locked forms.
  * Only an active subscriptionEndsAt grants full admin editing.
  */
+export function isAdminBlocked(subdomain: SubscriptionFields): boolean {
+  return Boolean(toDate(subdomain.adminBlockedAt));
+}
+
 export function hasPremiumAccess(subdomain: SubscriptionFields, now = new Date()): boolean {
+  if (isAdminBlocked(subdomain)) return false;
   const subEnds = toDate(subdomain.subscriptionEndsAt);
   return Boolean(subEnds && now < subEnds);
 }
@@ -38,6 +44,8 @@ export function getSubscriptionStatus(
   subdomain: SubscriptionFields,
   now = new Date()
 ): SubscriptionStatus {
+  if (isAdminBlocked(subdomain)) return 'blocked';
+
   const trialEnds = toDate(subdomain.trialEndsAt);
   const subEnds = toDate(subdomain.subscriptionEndsAt);
 

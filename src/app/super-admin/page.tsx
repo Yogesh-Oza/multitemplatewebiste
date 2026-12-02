@@ -20,7 +20,12 @@ import {
   Search,
   X,
   KeyRound,
+  Ban,
+  Unlock,
+  CreditCard,
+  Clock,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import UserManagementModal from '@/components/admin/user-management-modal';
 import SubdomainManagementModal from '@/components/admin/subdomain-management-modal';
 import SubdomainRegisterModal from '@/components/admin/subdomain-register-modal';
@@ -95,6 +100,8 @@ interface Subdomain {
   isActive: boolean;
   trialEndsAt?: string | null;
   subscriptionEndsAt?: string | null;
+  adminBlockedAt?: string | null;
+  adminBlockReason?: string | null;
   createdAt: string;
 }
 
@@ -118,6 +125,8 @@ export default function SuperAdminPage() {
   const [subdomainsLoaded, setSubdomainsLoaded] = useState(false);
   const [userPage, setUserPage] = useState(1);
   const [subdomainPage, setSubdomainPage] = useState(1);
+  const [selectedSubdomainIds, setSelectedSubdomainIds] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   
   // Check if current user can delete (only full super_admin)
   const currentUserRole = (session?.user as any)?.role;
@@ -330,7 +339,11 @@ export default function SuperAdminPage() {
     const status = getSubscriptionStatus({
       trialEndsAt: subdomain.trialEndsAt,
       subscriptionEndsAt: subdomain.subscriptionEndsAt,
+      adminBlockedAt: subdomain.adminBlockedAt,
     });
+    if (status === 'blocked') {
+      return { label: 'Blocked by SA', className: 'bg-red-100 text-red-800' };
+    }
     if (status === 'active') {
       return { label: 'Paid (unlocked)', className: 'bg-emerald-100 text-emerald-800' };
     }
@@ -434,7 +447,84 @@ export default function SuperAdminPage() {
   const handleSubdomainUpdated = () => {
     setOverviewLoaded(false);
     setSubdomainsLoaded(false);
+    setSelectedSubdomainIds(new Set());
     refreshLists();
+  };
+
+  const toggleSubdomainSelected = (id: string) => {
+    setSelectedSubdomainIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllFiltered = () => {
+    const allIds = sortedSubdomains.map((s) => s.id);
+    const allSelected = allIds.length > 0 && allIds.every((id) => selectedSubdomainIds.has(id));
+    if (allSelected) {
+      setSelectedSubdomainIds(new Set());
+      return;
+    }
+    setSelectedSubdomainIds(new Set(allIds));
+  };
+
+  const toggleSelectPage = () => {
+    const pageIds = pagedSubdomains.map((s) => s.id);
+    const allPageSelected =
+      pageIds.length > 0 && pageIds.every((id) => selectedSubdomainIds.has(id));
+    setSelectedSubdomainIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        pageIds.forEach((id) => next.delete(id));
+      } else {
+        pageIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const runBulkSubscriptionAction = async (
+    action: 'paid' | 'trial' | 'block' | 'unblock'
+  ) => {
+    if (!canDelete) {
+      toast.error('Only full super_admin can change subscription status');
+      return;
+    }
+    const ids = Array.from(selectedSubdomainIds);
+    if (!ids.length) {
+      toast.error('Select at least one subdomain');
+      return;
+    }
+
+    const labels = {
+      paid: `Mark ${ids.length} site(s) as Paid (unlocked)?`,
+      trial: `Reset ${ids.length} site(s) to Trial (locked)?`,
+      block: `Block ${ids.length} site(s)? Their public website will show a blocked page.`,
+      unblock: `Unblock ${ids.length} site(s)?`,
+    };
+    if (!confirm(labels[action])) return;
+
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/super-admin/subdomains/bulk-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'Bulk update failed');
+        return;
+      }
+      toast.success(`Updated ${data.updated} subdomain(s)`);
+      handleSubdomainUpdated();
+    } catch {
+      toast.error('Bulk update failed');
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   // Delete confirmation handlers
@@ -976,10 +1066,87 @@ export default function SuperAdminPage() {
               </div>
               </SAFilters>
 
+              {canDelete ? (
+                <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-slate-300"
+                        checked={
+                          pagedSubdomains.length > 0 &&
+                          pagedSubdomains.every((s) => selectedSubdomainIds.has(s.id))
+                        }
+                        onChange={toggleSelectPage}
+                      />
+                      <span>Select page</span>
+                    </label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={toggleSelectAllFiltered}
+                    >
+                      {sortedSubdomains.length > 0 &&
+                      sortedSubdomains.every((s) => selectedSubdomainIds.has(s.id))
+                        ? 'Clear all'
+                        : `Select all ${sortedSubdomains.length}`}
+                    </Button>
+                    <span className="font-medium text-slate-800">
+                      {selectedSubdomainIds.size} selected
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('paid')}
+                    >
+                      <CreditCard className="mr-1.5 h-3.5 w-3.5" />
+                      Mark Paid
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('trial')}
+                    >
+                      <Clock className="mr-1.5 h-3.5 w-3.5" />
+                      Mark Trial
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-red-200 text-red-700 hover:bg-red-50"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('block')}
+                    >
+                      <Ban className="mr-1.5 h-3.5 w-3.5" />
+                      Block site
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('unblock')}
+                    >
+                      <Unlock className="mr-1.5 h-3.5 w-3.5" />
+                      Unblock
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               <SATableWrap>
                 <SATable>
                   <SAThead>
                     <tr>
+                      {canDelete ? <SATh className="w-10"> </SATh> : null}
                       <SATh>Village</SATh>
                       <SATh>Subdomain</SATh>
                       <SATh>Contact</SATh>
@@ -994,6 +1161,17 @@ export default function SuperAdminPage() {
                       const subBadge = getSubscriptionBadge(subdomain);
                       return (
                         <SATr key={subdomain.id}>
+                          {canDelete ? (
+                            <SATd>
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded border-slate-300"
+                                checked={selectedSubdomainIds.has(subdomain.id)}
+                                onChange={() => toggleSubdomainSelected(subdomain.id)}
+                                aria-label={`Select ${subdomain.villageName}`}
+                              />
+                            </SATd>
+                          ) : null}
                           <SATd>
                             <p className="font-medium text-slate-900">{subdomain.villageName}</p>
                             <p className="text-xs text-slate-500">{subdomain.villageNameEn}</p>
@@ -1015,11 +1193,13 @@ export default function SuperAdminPage() {
                           <SATd>
                             <Badge className={subBadge.className}>{subBadge.label}</Badge>
                             <p className="mt-1 text-xs text-slate-500">
-                              {subdomain.subscriptionEndsAt
-                                ? `Paid until ${new Date(subdomain.subscriptionEndsAt).toLocaleDateString()}`
-                                : subdomain.trialEndsAt
-                                  ? `Trial until ${new Date(subdomain.trialEndsAt).toLocaleDateString()}`
-                                  : '—'}
+                              {subdomain.adminBlockedAt
+                                ? `Blocked ${new Date(subdomain.adminBlockedAt).toLocaleDateString()}`
+                                : subdomain.subscriptionEndsAt
+                                  ? `Paid until ${new Date(subdomain.subscriptionEndsAt).toLocaleDateString()}`
+                                  : subdomain.trialEndsAt
+                                    ? `Trial until ${new Date(subdomain.trialEndsAt).toLocaleDateString()}`
+                                    : '—'}
                             </p>
                           </SATd>
                           <SATd className="text-slate-500">
@@ -1072,7 +1252,7 @@ export default function SuperAdminPage() {
                     })}
                     {pagedSubdomains.length === 0 ? (
                       <SAEmptyRow
-                        colSpan={7}
+                        colSpan={canDelete ? 8 : 7}
                         message="No subdomains found matching your criteria."
                       />
                     ) : null}
