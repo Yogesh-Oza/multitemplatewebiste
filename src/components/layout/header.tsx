@@ -269,7 +269,7 @@ export function Header({ villageName, villageNameEn, villageData }: HeaderProps)
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
+    <header className="sticky top-0 z-50 w-full max-w-full overflow-x-clip border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
       {/* Government branding strip */}
       <div className="w-full border-b bg-black">
         <div className="container flex h-12 items-center justify-between text-xs sm:text-sm">
@@ -332,37 +332,41 @@ export function Header({ villageName, villageNameEn, villageData }: HeaderProps)
           </span>
         </Link>
 
-        {/* Desktop Navigation with hoverable dropdowns */}
-        <nav className="hidden md:flex items-center space-x-1">
+        {/* Desktop Navigation with hoverable dropdowns (above quick-links ticker) */}
+        <nav className="relative z-20 hidden items-center space-x-1 md:flex">
           {MENU_GROUPS.map((group) => {
             const groupActive = group.items.some((it) => pathname === it.href || pathname?.startsWith(it.href + '/'));
             return (
-              <div key={group.label} className="relative group">
+              <div key={group.label} className="group relative">
                 <button
-                  className={`px-4 py-3 text-base font-medium rounded-md transition-all duration-300 flex items-center gap-2 ${
-                    groupActive ? 'text-theme-primary bg-theme-primary/10 shadow-sm' : 'text-gray-700 hover:text-theme-primary hover:bg-gray-50'
+                  className={`flex items-center gap-2 rounded-md px-4 py-3 text-base font-medium transition-all duration-300 ${
+                    groupActive ? 'bg-theme-primary/10 text-theme-primary shadow-sm' : 'text-gray-700 hover:bg-gray-50 hover:text-theme-primary'
                   }`}
                 >
                   {group.label}
                 </button>
-                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-all duration-200 absolute left-0 mt-2 w-64 bg-white shadow-lg border rounded-lg p-2">
-                  <ul className="max-h-[70vh] overflow-auto">
-                    {group.items.map((child) => {
-                      const isActive = pathname === child.href;
-                      return (
-                        <li key={child.href}>
-                          <Link
-                            href={child.href}
-                            className={`flex w-full items-center justify-between px-3 py-2 rounded-md text-sm transition-colors ${
-                              isActive ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50 hover:text-blue-700'
-                            }`}
-                          >
-                            <span>{child.label}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                <div className="invisible absolute left-0 top-full z-50 w-64 pt-1 opacity-0 transition-all duration-200 group-hover:visible group-hover:opacity-100">
+                  <div className="rounded-lg border bg-white p-2 shadow-lg">
+                    <ul className="max-h-[70vh] overflow-auto">
+                      {group.items.map((child) => {
+                        const isActive = pathname === child.href;
+                        return (
+                          <li key={child.href}>
+                            <Link
+                              href={child.href}
+                              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm transition-colors ${
+                                isActive
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-gray-700 hover:bg-gray-50 hover:text-blue-700'
+                              }`}
+                            >
+                              <span>{child.label}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 </div>
               </div>
             );

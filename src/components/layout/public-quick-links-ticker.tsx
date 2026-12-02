@@ -22,11 +22,11 @@ export function PublicQuickLinksTicker({ links }: Props) {
   ));
 
   return (
-    <div className="w-full border-b border-white/10 bg-gradient-to-r from-slate-800 to-slate-900 text-white">
-      <div className="relative overflow-hidden py-2">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-slate-900 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-slate-900 to-transparent" />
-        <div className="animate-public-quick-links-marquee flex w-max flex-nowrap whitespace-nowrap">
+    <div className="relative z-0 w-full max-w-full overflow-x-clip border-b border-white/10 bg-gradient-to-r from-slate-800 to-slate-900 text-white">
+      <div className="relative max-w-full overflow-x-clip py-2">
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-[1] w-10 bg-gradient-to-r from-slate-900 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-10 bg-gradient-to-l from-slate-900 to-transparent" />
+        <div className="animate-public-quick-links-marquee flex w-max max-w-none flex-nowrap whitespace-nowrap">
           <div className="flex shrink-0 items-center gap-8 pr-8">{segments}</div>
           <div className="flex shrink-0 items-center gap-8 pr-8" aria-hidden>
             {segments}

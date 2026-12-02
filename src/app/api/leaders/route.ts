@@ -59,6 +59,15 @@ const defaultLeaders = [
     order: 5,
     isActive: true,
   },
+  {
+    id: 'sec-rd',
+    name: 'Dr. Chandrakant Pulkundwar',
+    role: 'सचिव, ग्रामविकास व पंचायतराज विभाग',
+    roleEn: 'Secretary, Rural Development and Panchayat Raj',
+    imageUrl: '/images/leaders/dr-chandrakant-pulkundwar.jpeg',
+    order: 6,
+    isActive: true,
+  },
 ];
 
 export async function GET(request: NextRequest) {

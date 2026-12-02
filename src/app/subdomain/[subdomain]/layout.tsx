@@ -39,7 +39,7 @@ export default async function SubdomainLayout({
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="flex min-h-screen max-w-full flex-col overflow-x-clip">
       <Header 
         villageName={subdomainData.villageName}
         villageNameEn={subdomainData.villageNameEn}
@@ -54,7 +54,7 @@ export default async function SubdomainLayout({
           publicQuickLinks: subdomainData.villageInfo?.[0]?.publicQuickLinks ?? undefined,
         }}
       />
-      <main className="flex-1">
+      <main className="min-w-0 flex-1 overflow-x-clip">
         {children}
       </main>
       <Footer footerContent={subdomainData.footerContent?.[0] ? {
