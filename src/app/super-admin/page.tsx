@@ -386,8 +386,8 @@ export default function SuperAdminPage() {
             <div className="flex items-center space-x-4">
               <Link href="/super-admin/settings">
                 <Button variant="outline">
-                  <CreditCard className="h-4 w-4 mr-2" />
-                  Subscription Settings
+                  <Settings className="h-4 w-4 mr-2" />
+                  Platform Settings
                 </Button>
               </Link>
               <Link href="/" className="text-gray-600 hover:text-gray-900">
