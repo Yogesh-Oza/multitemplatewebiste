@@ -2495,7 +2495,7 @@ model ActivityLog {
   @@map("activity_logs")
 }
 
-/// Singleton platform configuration for subscriptions / WhatsApp
+/// Singleton platform configuration for subscriptions / WhatsApp / public site footer
 model PlatformSettings {
   id                       String   @id @default(auto()) @map("_id") @db.ObjectId
   /// Unique key so we can upsert a single row (always "default")
@@ -2505,6 +2505,15 @@ model PlatformSettings {
   /// Digits only, with country code, e.g. 919876543210
   whatsappNumber           String   @default("")
   whatsappMessageTemplate  String   @default("नमस्कार, मी {villageName} ({domain}) साठी सब्स्क्रिप्शन खरेदी करू इच्छितो.\n\nसंपर्क: {contactPerson}\nईमेल: {email}\nफोन: {phone}\nSubdomain ID: {subdomainId}")
+  /// Public landing / platform footer branding & contact
+  siteNameMr               String   @default("महागप.इन")
+  siteNameEn               String   @default("MahaGP.in")
+  siteTagline              String   @default("महाराष्ट्रातील सर्वोत्तम वेबसाइट टेम्प्लेट प्लॅटफॉर्म")
+  contactEmail             String   @default("info@mahagp.in")
+  contactPhone             String   @default("+91 77439 66987")
+  contactAddress           String   @default("महाराष्ट्र, भारत")
+  /// Use {year} for current year, e.g. "© {year} MahaGP.in. All rights reserved."
+  copyrightText            String   @default("© {year} MahaGP.in. All rights reserved.")
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 

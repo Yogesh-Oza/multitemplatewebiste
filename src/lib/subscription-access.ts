@@ -76,6 +76,7 @@ export const FREE_API_PATH_PREFIXES = [
   '/api/super-admin',
   '/api/subdomain',
   '/api/villages',
+  '/api/platform-settings',
 ];
 
 /**

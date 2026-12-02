@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,7 +38,51 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 
+type PlatformFooterSettings = {
+  siteNameMr: string;
+  siteNameEn: string;
+  siteTagline: string;
+  contactEmail: string;
+  contactPhone: string;
+  contactAddress: string;
+  copyrightText: string;
+};
+
+const DEFAULT_FOOTER: PlatformFooterSettings = {
+  siteNameMr: 'महागप.इन',
+  siteNameEn: 'MahaGP.in',
+  siteTagline: 'महाराष्ट्रातील सर्वोत्तम वेबसाइट टेम्प्लेट प्लॅटफॉर्म',
+  contactEmail: 'info@mahagp.in',
+  contactPhone: '+91 77439 66987',
+  contactAddress: 'महाराष्ट्र, भारत',
+  copyrightText: `© ${new Date().getFullYear()} MahaGP.in. All rights reserved.`,
+};
+
 export function BusinessLandingPage() {
+  const [footer, setFooter] = useState<PlatformFooterSettings>(DEFAULT_FOOTER);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('/api/platform-settings', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        setFooter({
+          siteNameMr: data.siteNameMr || DEFAULT_FOOTER.siteNameMr,
+          siteNameEn: data.siteNameEn || DEFAULT_FOOTER.siteNameEn,
+          siteTagline: data.siteTagline || DEFAULT_FOOTER.siteTagline,
+          contactEmail: data.contactEmail || DEFAULT_FOOTER.contactEmail,
+          contactPhone: data.contactPhone || DEFAULT_FOOTER.contactPhone,
+          contactAddress: data.contactAddress || DEFAULT_FOOTER.contactAddress,
+          copyrightText: data.copyrightText || DEFAULT_FOOTER.copyrightText,
+        });
+      } catch {
+        // keep defaults
+      }
+    };
+    load();
+  }, []);
+
   const [activeTemplate, setActiveTemplate] = useState('gram-panchayat');
 
   const templates = [
@@ -514,14 +558,26 @@ export function BusinessLandingPage() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div>
-              <h3 className="text-xl font-bold mb-4">महागप.इन</h3>
-              <p className="text-gray-400 mb-4">
-                महाराष्ट्रातील सर्वोत्तम वेबसाइट टेम्प्लेट प्लॅटफॉर्म
-              </p>
+              <h3 className="text-xl font-bold mb-4">{footer.siteNameMr}</h3>
+              <p className="text-gray-400 mb-4">{footer.siteTagline}</p>
               <div className="flex space-x-4">
-                <Mail className="h-5 w-5 text-gray-400" />
-                <Phone className="h-5 w-5 text-gray-400" />
-                <MapPin className="h-5 w-5 text-gray-400" />
+                <a
+                  href={`mailto:${footer.contactEmail}`}
+                  className="text-gray-400 hover:text-white transition-colors"
+                  aria-label="Email"
+                >
+                  <Mail className="h-5 w-5" />
+                </a>
+                <a
+                  href={`tel:${footer.contactPhone.replace(/\s/g, '')}`}
+                  className="text-gray-400 hover:text-white transition-colors"
+                  aria-label="Phone"
+                >
+                  <Phone className="h-5 w-5" />
+                </a>
+                <span className="text-gray-400" aria-label="Location">
+                  <MapPin className="h-5 w-5" />
+                </span>
               </div>
             </div>
             <div>
@@ -545,14 +601,28 @@ export function BusinessLandingPage() {
             <div>
               <h4 className="font-semibold mb-4">संपर्क</h4>
               <ul className="space-y-2 text-gray-400">
-                <li>info@mahagp.in</li>
-                <li>+91 77439 66987</li>
-                <li>महाराष्ट्र, भारत</li>
+                <li>
+                  <a
+                    href={`mailto:${footer.contactEmail}`}
+                    className="hover:text-white transition-colors"
+                  >
+                    {footer.contactEmail}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`tel:${footer.contactPhone.replace(/\s/g, '')}`}
+                    className="hover:text-white transition-colors"
+                  >
+                    {footer.contactPhone}
+                  </a>
+                </li>
+                <li>{footer.contactAddress}</li>
               </ul>
             </div>
           </div>
           <div className="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
-            <p>&copy; 2024 MahaGP.in. All rights reserved.</p>
+            <p>{footer.copyrightText}</p>
           </div>
         </div>
       </footer>

@@ -16,6 +16,27 @@ type SettingsForm = {
   defaultSubscriptionDays: number;
   whatsappNumber: string;
   whatsappMessageTemplate: string;
+  siteNameMr: string;
+  siteNameEn: string;
+  siteTagline: string;
+  contactEmail: string;
+  contactPhone: string;
+  contactAddress: string;
+  copyrightText: string;
+};
+
+const EMPTY_FORM: SettingsForm = {
+  trialDays: 90,
+  defaultSubscriptionDays: 365,
+  whatsappNumber: '',
+  whatsappMessageTemplate: '',
+  siteNameMr: 'महागप.इन',
+  siteNameEn: 'MahaGP.in',
+  siteTagline: 'महाराष्ट्रातील सर्वोत्तम वेबसाइट टेम्प्लेट प्लॅटफॉर्म',
+  contactEmail: 'info@mahagp.in',
+  contactPhone: '+91 77439 66987',
+  contactAddress: 'महाराष्ट्र, भारत',
+  copyrightText: '© {year} MahaGP.in. All rights reserved.',
 };
 
 export default function SuperAdminSettingsPage() {
@@ -23,12 +44,7 @@ export default function SuperAdminSettingsPage() {
   const canEdit = (session?.user as { role?: string } | undefined)?.role === 'super_admin';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<SettingsForm>({
-    trialDays: 90,
-    defaultSubscriptionDays: 365,
-    whatsappNumber: '',
-    whatsappMessageTemplate: '',
-  });
+  const [form, setForm] = useState<SettingsForm>(EMPTY_FORM);
 
   useEffect(() => {
     const load = async () => {
@@ -41,6 +57,13 @@ export default function SuperAdminSettingsPage() {
           defaultSubscriptionDays: data.defaultSubscriptionDays ?? 365,
           whatsappNumber: data.whatsappNumber ?? '',
           whatsappMessageTemplate: data.whatsappMessageTemplate ?? '',
+          siteNameMr: data.siteNameMr ?? EMPTY_FORM.siteNameMr,
+          siteNameEn: data.siteNameEn ?? EMPTY_FORM.siteNameEn,
+          siteTagline: data.siteTagline ?? EMPTY_FORM.siteTagline,
+          contactEmail: data.contactEmail ?? EMPTY_FORM.contactEmail,
+          contactPhone: data.contactPhone ?? EMPTY_FORM.contactPhone,
+          contactAddress: data.contactAddress ?? EMPTY_FORM.contactAddress,
+          copyrightText: data.copyrightText ?? EMPTY_FORM.copyrightText,
         });
       } catch {
         toast.error('Settings लोड करता आली नाहीत');
@@ -75,6 +98,13 @@ export default function SuperAdminSettingsPage() {
         defaultSubscriptionDays: data.defaultSubscriptionDays,
         whatsappNumber: data.whatsappNumber,
         whatsappMessageTemplate: data.whatsappMessageTemplate,
+        siteNameMr: data.siteNameMr,
+        siteNameEn: data.siteNameEn,
+        siteTagline: data.siteTagline,
+        contactEmail: data.contactEmail,
+        contactPhone: data.contactPhone,
+        contactAddress: data.contactAddress,
+        copyrightText: data.copyrightText,
       });
     } catch {
       toast.error('सेव्ह अयशस्वी');
@@ -96,7 +126,7 @@ export default function SuperAdminSettingsPage() {
             </Link>
             <div className="flex items-center gap-2">
               <Settings className="h-5 w-5 text-gray-700" />
-              <h1 className="text-xl font-semibold">Subscription Settings</h1>
+              <h1 className="text-xl font-semibold">Platform Settings</h1>
             </div>
           </div>
         </div>
@@ -106,7 +136,106 @@ export default function SuperAdminSettingsPage() {
         {loading ? (
           <p className="text-gray-500">Loading...</p>
         ) : (
-          <form onSubmit={handleSave}>
+          <form onSubmit={handleSave} className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Landing footer / contact</CardTitle>
+                <CardDescription>
+                  Shown on the main MahaGP landing page footer (email, phone, address, copyright).
+                  Use <code className="text-xs">{'{year}'}</code> in copyright for the current year.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="siteNameMr">Site name (Marathi)</Label>
+                    <Input
+                      id="siteNameMr"
+                      value={form.siteNameMr}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, siteNameMr: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="siteNameEn">Site name (English)</Label>
+                    <Input
+                      id="siteNameEn"
+                      value={form.siteNameEn}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, siteNameEn: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="siteTagline">Tagline</Label>
+                  <Input
+                    id="siteTagline"
+                    value={form.siteTagline}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, siteTagline: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="contactEmail">Email</Label>
+                    <Input
+                      id="contactEmail"
+                      type="email"
+                      value={form.contactEmail}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, contactEmail: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="contactPhone">Phone</Label>
+                    <Input
+                      id="contactPhone"
+                      value={form.contactPhone}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, contactPhone: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="contactAddress">Address / location</Label>
+                  <Input
+                    id="contactAddress"
+                    value={form.contactAddress}
+                    disabled={!canEdit}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, contactAddress: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="copyrightText">Copyright text</Label>
+                  <Input
+                    id="copyrightText"
+                    value={form.copyrightText}
+                    disabled={!canEdit}
+                    placeholder="© {year} MahaGP.in. All rights reserved."
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, copyrightText: e.target.value }))
+                    }
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader>
                 <CardTitle>Platform subscription</CardTitle>
@@ -184,19 +313,19 @@ export default function SuperAdminSettingsPage() {
                     }
                   />
                 </div>
-
-                {canEdit ? (
-                  <Button type="submit" disabled={saving}>
-                    <Save className="mr-2 h-4 w-4" />
-                    {saving ? 'Saving...' : 'Save settings'}
-                  </Button>
-                ) : (
-                  <p className="text-sm text-amber-700">
-                    View-only: login as full super_admin to edit.
-                  </p>
-                )}
               </CardContent>
             </Card>
+
+            {canEdit ? (
+              <Button type="submit" disabled={saving}>
+                <Save className="mr-2 h-4 w-4" />
+                {saving ? 'Saving...' : 'Save settings'}
+              </Button>
+            ) : (
+              <p className="text-sm text-amber-700">
+                View-only: login as full super_admin to edit.
+              </p>
+            )}
           </form>
         )}
       </div>

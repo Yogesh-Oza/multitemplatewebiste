@@ -3,6 +3,13 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { canDelete, isSuperAdmin } from '@/lib/auth-helpers';
 import {
+  DEFAULT_CONTACT_ADDRESS,
+  DEFAULT_CONTACT_EMAIL,
+  DEFAULT_CONTACT_PHONE,
+  DEFAULT_COPYRIGHT_TEXT,
+  DEFAULT_SITE_NAME_EN,
+  DEFAULT_SITE_NAME_MR,
+  DEFAULT_SITE_TAGLINE,
   DEFAULT_SUBSCRIPTION_DAYS,
   DEFAULT_TRIAL_DAYS,
   DEFAULT_WHATSAPP_TEMPLATE,
@@ -45,6 +52,17 @@ export async function PUT(request: NextRequest) {
     const whatsappMessageTemplate = String(
       body.whatsappMessageTemplate ?? DEFAULT_WHATSAPP_TEMPLATE
     ).trim();
+    const siteNameMr = String(body.siteNameMr ?? DEFAULT_SITE_NAME_MR).trim();
+    const siteNameEn = String(body.siteNameEn ?? DEFAULT_SITE_NAME_EN).trim();
+    const siteTagline = String(body.siteTagline ?? DEFAULT_SITE_TAGLINE).trim();
+    const contactEmail = String(body.contactEmail ?? DEFAULT_CONTACT_EMAIL).trim();
+    const contactPhone = String(body.contactPhone ?? DEFAULT_CONTACT_PHONE).trim();
+    const contactAddress = String(
+      body.contactAddress ?? DEFAULT_CONTACT_ADDRESS
+    ).trim();
+    const copyrightText = String(
+      body.copyrightText ?? DEFAULT_COPYRIGHT_TEXT
+    ).trim();
 
     if (!Number.isFinite(trialDays) || trialDays < 1 || trialDays > 3650) {
       return NextResponse.json(
@@ -68,6 +86,12 @@ export async function PUT(request: NextRequest) {
         { status: 400 }
       );
     }
+    if (!siteNameMr || !siteNameEn || !contactEmail || !contactPhone || !copyrightText) {
+      return NextResponse.json(
+        { error: 'Site name, contact email/phone, and copyright are required' },
+        { status: 400 }
+      );
+    }
 
     await getOrCreatePlatformSettings();
 
@@ -79,6 +103,13 @@ export async function PUT(request: NextRequest) {
           Math.floor(defaultSubscriptionDays) || DEFAULT_SUBSCRIPTION_DAYS,
         whatsappNumber,
         whatsappMessageTemplate,
+        siteNameMr: siteNameMr || DEFAULT_SITE_NAME_MR,
+        siteNameEn: siteNameEn || DEFAULT_SITE_NAME_EN,
+        siteTagline: siteTagline || DEFAULT_SITE_TAGLINE,
+        contactEmail: contactEmail || DEFAULT_CONTACT_EMAIL,
+        contactPhone: contactPhone || DEFAULT_CONTACT_PHONE,
+        contactAddress: contactAddress || DEFAULT_CONTACT_ADDRESS,
+        copyrightText: copyrightText || DEFAULT_COPYRIGHT_TEXT,
       },
     });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { MapPin, Phone, Mail, Globe, Facebook, Twitter, Instagram, Youtube } from 'lucide-react';
@@ -29,6 +30,24 @@ interface FooterProps {
 }
 
 export function Footer({ footerContent }: FooterProps) {
+  const [copyrightText, setCopyrightText] = useState(
+    `© ${new Date().getFullYear()} MahaGP.in. All rights reserved.`
+  );
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch('/api/platform-settings', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.copyrightText) setCopyrightText(data.copyrightText);
+      } catch {
+        // keep default
+      }
+    };
+    load();
+  }, []);
+
   // Use provided footer content or fallback to default, ensuring all required fields exist
   const defaultContent = {
     description: 'एक प्रगतीशील, सुसंस्कृत आणि सामाजिक न्यायावर आधारित गावाची ओळख. सर्वांसाठी विकास आणि समृद्धी.',
@@ -237,7 +256,7 @@ export function Footer({ footerContent }: FooterProps) {
         <div className="border-t border-gray-800 mt-12 pt-8">
           <div className="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
             <p className="text-gray-400 text-sm">
-              © 2024 MahaGP.in. All rights reserved.
+              {copyrightText}
             </p>
             <div className="flex space-x-6 text-sm">
               <Link href="/privacy" className="text-gray-400 hover:text-white transition-colors">

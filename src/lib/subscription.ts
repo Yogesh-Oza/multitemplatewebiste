@@ -15,6 +15,53 @@ export const DEFAULT_SUBSCRIPTION_DAYS = 365;
 export const DEFAULT_WHATSAPP_TEMPLATE =
   'नमस्कार, मी {villageName} ({domain}) साठी सब्स्क्रिप्शन खरेदी करू इच्छितो.\n\nसंपर्क: {contactPerson}\nईमेल: {email}\nफोन: {phone}\nSubdomain ID: {subdomainId}';
 
+export const DEFAULT_SITE_NAME_MR = 'महागप.इन';
+export const DEFAULT_SITE_NAME_EN = 'MahaGP.in';
+export const DEFAULT_SITE_TAGLINE =
+  'महाराष्ट्रातील सर्वोत्तम वेबसाइट टेम्प्लेट प्लॅटफॉर्म';
+export const DEFAULT_CONTACT_EMAIL = 'info@mahagp.in';
+export const DEFAULT_CONTACT_PHONE = '+91 77439 66987';
+export const DEFAULT_CONTACT_ADDRESS = 'महाराष्ट्र, भारत';
+export const DEFAULT_COPYRIGHT_TEXT = '© {year} MahaGP.in. All rights reserved.';
+
+export function formatCopyrightText(
+  template?: string | null,
+  year = new Date().getFullYear()
+): string {
+  const raw = (template || DEFAULT_COPYRIGHT_TEXT).trim() || DEFAULT_COPYRIGHT_TEXT;
+  return raw.replace(/\{year\}/gi, String(year));
+}
+
+export type PublicPlatformSettings = {
+  siteNameMr: string;
+  siteNameEn: string;
+  siteTagline: string;
+  contactEmail: string;
+  contactPhone: string;
+  contactAddress: string;
+  copyrightText: string;
+};
+
+export function toPublicPlatformSettings(settings: {
+  siteNameMr?: string | null;
+  siteNameEn?: string | null;
+  siteTagline?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  contactAddress?: string | null;
+  copyrightText?: string | null;
+}): PublicPlatformSettings {
+  return {
+    siteNameMr: settings.siteNameMr || DEFAULT_SITE_NAME_MR,
+    siteNameEn: settings.siteNameEn || DEFAULT_SITE_NAME_EN,
+    siteTagline: settings.siteTagline || DEFAULT_SITE_TAGLINE,
+    contactEmail: settings.contactEmail || DEFAULT_CONTACT_EMAIL,
+    contactPhone: settings.contactPhone || DEFAULT_CONTACT_PHONE,
+    contactAddress: settings.contactAddress || DEFAULT_CONTACT_ADDRESS,
+    copyrightText: formatCopyrightText(settings.copyrightText),
+  };
+}
+
 export {
   FREE_API_PATH_PREFIXES,
   FREE_GR_SECTION_IDS,
@@ -59,6 +106,13 @@ export async function getOrCreatePlatformSettings() {
       defaultSubscriptionDays: DEFAULT_SUBSCRIPTION_DAYS,
       whatsappNumber: '',
       whatsappMessageTemplate: DEFAULT_WHATSAPP_TEMPLATE,
+      siteNameMr: DEFAULT_SITE_NAME_MR,
+      siteNameEn: DEFAULT_SITE_NAME_EN,
+      siteTagline: DEFAULT_SITE_TAGLINE,
+      contactEmail: DEFAULT_CONTACT_EMAIL,
+      contactPhone: DEFAULT_CONTACT_PHONE,
+      contactAddress: DEFAULT_CONTACT_ADDRESS,
+      copyrightText: DEFAULT_COPYRIGHT_TEXT,
     },
   });
 }
