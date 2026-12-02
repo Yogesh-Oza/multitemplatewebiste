@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import { Providers } from '@/components/providers/session-provider';
+import { SuperAdminShell } from '@/components/admin/super-admin-sidebar';
 import { Toaster } from 'sonner';
 
 export default function SuperAdminLayout({
@@ -8,10 +10,16 @@ export default function SuperAdminLayout({
 }) {
   return (
     <Providers>
-      <div className="min-h-screen">
-        {children}
-        <Toaster position="top-right" richColors />
-      </div>
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-500">
+            Loading...
+          </div>
+        }
+      >
+        <SuperAdminShell>{children}</SuperAdminShell>
+      </Suspense>
+      <Toaster position="top-right" richColors />
     </Providers>
   );
 }

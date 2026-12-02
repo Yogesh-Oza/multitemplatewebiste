@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -10,30 +11,60 @@ import { InfiniteSelect } from '@/components/ui/infinite-select';
 import { 
   Users, 
   Globe, 
-  TrendingUp, 
   Activity,
   Shield,
-  Settings,
-  BarChart3,
   Eye,
   Edit,
   Trash2,
   Plus,
   Search,
-  Filter,
   X,
-  FileText,
   KeyRound,
-  CreditCard
 } from 'lucide-react';
-import Link from 'next/link';
 import UserManagementModal from '@/components/admin/user-management-modal';
 import SubdomainManagementModal from '@/components/admin/subdomain-management-modal';
 import SubdomainRegisterModal from '@/components/admin/subdomain-register-modal';
 import ConfirmationModal from '@/components/admin/confirmation-modal';
 import ActivationCodeModal from '@/components/admin/activation-code-modal';
+import { SuperAdminPagination } from '@/components/admin/super-admin-pagination';
+import {
+  SAEmptyRow,
+  SAFilters,
+  SAPageHeader,
+  SATable,
+  SATableWrap,
+  SATd,
+  SATh,
+  SAThead,
+  SATr,
+} from '@/components/admin/super-admin-ui';
 import { useVillageData } from '@/hooks/useVillageData';
 import { getSubscriptionStatus } from '@/lib/subscription-access';
+
+const PAGE_SIZE = 20;
+
+type OverviewPayload = {
+  stats: {
+    totalUsers: number;
+    superAdmins: number;
+    totalSubdomains: number;
+    activeSubdomains: number;
+  };
+  recentUsers: Array<{
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+    createdAt: string;
+  }>;
+  recentSubdomains: Array<{
+    id: string;
+    subdomain: string;
+    villageName: string;
+    status: string;
+    createdAt: string;
+  }>;
+};
 
 interface AdminUser {
   id: string;
@@ -70,14 +101,32 @@ interface Subdomain {
 export default function SuperAdminPage() {
   const sessionResult = useSession();
   const session = sessionResult?.data;
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = (searchParams.get('tab') || 'overview') as
+    | 'overview'
+    | 'users'
+    | 'subdomains'
+    | 'campaign-forms';
+
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [subdomains, setSubdomains] = useState<Subdomain[]>([]);
+  const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'subdomains' | 'campaign-forms'>('overview');
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [usersLoaded, setUsersLoaded] = useState(false);
+  const [subdomainsLoaded, setSubdomainsLoaded] = useState(false);
+  const [userPage, setUserPage] = useState(1);
+  const [subdomainPage, setSubdomainPage] = useState(1);
   
   // Check if current user can delete (only full super_admin)
   const currentUserRole = (session?.user as any)?.role;
   const canDelete = currentUserRole === 'super_admin';
+
+  const setTab = (tab: 'overview' | 'users' | 'subdomains') => {
+    if (tab === 'overview') router.push('/super-admin');
+    else router.push(`/super-admin?tab=${tab}`);
+  };
   
   // Modal states
   const [userModal, setUserModal] = useState<{
@@ -181,31 +230,82 @@ export default function SuperAdminPage() {
   };
 
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
+  const loadOverview = async () => {
+    setLoading(true);
     try {
-      // Fetch admin users
-      const usersResponse = await fetch('/api/super-admin/users');
-      if (usersResponse.ok) {
-        const usersData = await usersResponse.json();
-        setAdminUsers(usersData);
-      }
-
-      // Fetch subdomains
-      const subdomainsResponse = await fetch('/api/super-admin/subdomains');
-      if (subdomainsResponse.ok) {
-        const subdomainsData = await subdomainsResponse.json();
-        setSubdomains(subdomainsData);
+      const res = await fetch('/api/super-admin/overview', { cache: 'no-store' });
+      if (res.ok) {
+        setOverview(await res.json());
+        setOverviewLoaded(true);
       }
     } catch (error) {
-      console.error('Error fetching data:', error);
+      console.error('Error fetching overview:', error);
     } finally {
       setLoading(false);
     }
   };
+
+  const loadUsers = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/super-admin/users', { cache: 'no-store' });
+      if (res.ok) {
+        setAdminUsers(await res.json());
+        setUsersLoaded(true);
+      }
+    } catch (error) {
+      console.error('Error fetching users:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadSubdomains = async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
+    try {
+      const res = await fetch('/api/super-admin/subdomains', { cache: 'no-store' });
+      if (res.ok) {
+        setSubdomains(await res.json());
+        setSubdomainsLoaded(true);
+      }
+    } catch (error) {
+      console.error('Error fetching subdomains:', error);
+    } finally {
+      if (!opts?.silent) setLoading(false);
+    }
+  };
+
+  const refreshLists = async () => {
+    if (activeTab === 'overview') {
+      await loadOverview();
+      return;
+    }
+    if (activeTab === 'users') {
+      await loadUsers();
+      return;
+    }
+    if (activeTab === 'subdomains') {
+      await loadSubdomains();
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'overview') {
+      if (!overviewLoaded) loadOverview();
+      else setLoading(false);
+      return;
+    }
+    if (activeTab === 'users') {
+      if (!usersLoaded) loadUsers();
+      else setLoading(false);
+      return;
+    }
+    if (activeTab === 'subdomains') {
+      if (!subdomainsLoaded) loadSubdomains();
+      else setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const getRoleColor = (role: string) => {
     switch (role) {
@@ -265,20 +365,51 @@ export default function SuperAdminPage() {
     return matchesSearch && matchesStatus && matchesDistrict && matchesSubDistrict && matchesVillage;
   });
 
-  const sortedSubdomains = [...filteredSubdomains].sort((a, b) => {
-    const dir = subdomainSortDir === 'asc' ? 1 : -1;
-    if (subdomainSortKey === 'createdAt') {
-      const aTime = new Date(a.createdAt).getTime();
-      const bTime = new Date(b.createdAt).getTime();
-      return (aTime - bTime) * dir;
-    }
-    const aVal = (a as any)[subdomainSortKey] || '';
-    const bVal = (b as any)[subdomainSortKey] || '';
-    return String(aVal).localeCompare(String(bVal)) * dir;
-  });
+  const sortedSubdomains = useMemo(() => {
+    return [...filteredSubdomains].sort((a, b) => {
+      const dir = subdomainSortDir === 'asc' ? 1 : -1;
+      if (subdomainSortKey === 'createdAt') {
+        const aTime = new Date(a.createdAt).getTime();
+        const bTime = new Date(b.createdAt).getTime();
+        return (aTime - bTime) * dir;
+      }
+      const aVal = (a as any)[subdomainSortKey] || '';
+      const bVal = (b as any)[subdomainSortKey] || '';
+      return String(aVal).localeCompare(String(bVal)) * dir;
+    });
+  }, [filteredSubdomains, subdomainSortDir, subdomainSortKey]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [userSearchTerm, userRoleFilter]);
+
+  useEffect(() => {
+    setSubdomainPage(1);
+  }, [
+    subdomainSearchTerm,
+    subdomainStatusFilter,
+    selectedDistrictId,
+    selectedSubDistrictId,
+    selectedVillageId,
+    subdomainSortKey,
+    subdomainSortDir,
+  ]);
+
+  const pagedUsers = useMemo(() => {
+    const start = (userPage - 1) * PAGE_SIZE;
+    return filteredUsers.slice(start, start + PAGE_SIZE);
+  }, [filteredUsers, userPage]);
+
+  const pagedSubdomains = useMemo(() => {
+    const start = (subdomainPage - 1) * PAGE_SIZE;
+    return sortedSubdomains.slice(start, start + PAGE_SIZE);
+  }, [sortedSubdomains, subdomainPage]);
 
   // Modal handlers
   const openUserModal = (mode: 'view' | 'edit' | 'add', user: AdminUser | null = null) => {
+    if (!subdomainsLoaded) {
+      void loadSubdomains({ silent: true });
+    }
     setUserModal({ isOpen: true, mode, user });
   };
 
@@ -295,11 +426,15 @@ export default function SuperAdminPage() {
   };
 
   const handleUserUpdated = () => {
-    fetchData();
+    setOverviewLoaded(false);
+    setUsersLoaded(false);
+    refreshLists();
   };
 
   const handleSubdomainUpdated = () => {
-    fetchData();
+    setOverviewLoaded(false);
+    setSubdomainsLoaded(false);
+    refreshLists();
   };
 
   // Delete confirmation handlers
@@ -322,7 +457,9 @@ export default function SuperAdminPage() {
             return;
           }
 
-          fetchData();
+          setOverviewLoaded(false);
+          setUsersLoaded(false);
+          await refreshLists();
           setConfirmationModal(prev => ({ ...prev, isOpen: false }));
         } catch (error) {
           alert('An error occurred while deleting the user');
@@ -350,7 +487,9 @@ export default function SuperAdminPage() {
             return;
           }
 
-          fetchData();
+          setOverviewLoaded(false);
+          setSubdomainsLoaded(false);
+          await refreshLists();
           setConfirmationModal(prev => ({ ...prev, isOpen: false }));
         } catch (error) {
           alert('An error occurred while deleting the subdomain');
@@ -361,211 +500,208 @@ export default function SuperAdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="flex min-h-[50vh] items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
+          <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+          <p className="mt-4 text-slate-600">Loading dashboard...</p>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 flex items-center">
-                <Shield className="h-8 w-8 mr-3 text-purple-600" />
-                Super Admin Panel
-              </h1>
-              <p className="text-gray-600 mt-1">Manage users and subdomains</p>
-            </div>
-            <div className="flex items-center space-x-4">
-              <Link href="/super-admin/settings">
-                <Button variant="outline">
-                  <Settings className="h-4 w-4 mr-2" />
-                  Platform Settings
-                </Button>
-              </Link>
-              <Link href="/" className="text-gray-600 hover:text-gray-900">
-                <Button variant="outline">Back to Site</Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
+  const stats = overview?.stats;
 
-      <div className="container mx-auto px-4 py-8">
-        {/* Navigation Tabs */}
-        <div className="mb-8">
-          <div className="flex space-x-1 bg-gray-100 p-1 rounded-lg w-fit">
-            <Button
-              variant={activeTab === 'overview' ? 'default' : 'ghost'}
-              onClick={() => setActiveTab('overview')}
-              className="px-6"
-            >
-              <BarChart3 className="h-4 w-4 mr-2" />
-              Overview
-            </Button>
-            <Button
-              variant={activeTab === 'users' ? 'default' : 'ghost'}
-              onClick={() => setActiveTab('users')}
-              className="px-6"
-            >
-              <Users className="h-4 w-4 mr-2" />
-              Users ({adminUsers.length})
-            </Button>
-            <Button
-              variant={activeTab === 'subdomains' ? 'default' : 'ghost'}
-              onClick={() => setActiveTab('subdomains')}
-              className="px-6"
-            >
-              <Globe className="h-4 w-4 mr-2" />
-              Subdomains ({subdomains.length})
-            </Button>
-            <Button
-              variant={activeTab === 'campaign-forms' ? 'default' : 'ghost'}
-              onClick={() => setActiveTab('campaign-forms')}
-              className="px-6"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              Campaign Forms
-            </Button>
-            <Link href="/super-admin/activity-logs">
+  return (
+    <div className="w-full space-y-6">
+        <SAPageHeader
+          title={
+            activeTab === 'users'
+              ? 'Users'
+              : activeTab === 'subdomains'
+                ? 'Subdomains'
+                : 'Overview'
+          }
+          description={
+            activeTab === 'users'
+              ? `${filteredUsers.length} users matching filters`
+              : activeTab === 'subdomains'
+                ? `${sortedSubdomains.length} subdomains matching filters`
+                : 'Fast platform summary (counts + latest 5 records)'
+          }
+          actions={
+            activeTab === 'subdomains' ? (
               <Button
-                variant="ghost"
-                className="px-6"
+                onClick={() => setSubdomainRegisterModal(true)}
+                className="bg-emerald-600 hover:bg-emerald-700"
               >
-                <Activity className="h-4 w-4 mr-2" />
-                Activity Logs
+                <Plus className="mr-2 h-4 w-4" />
+                Add Subdomain
               </Button>
-            </Link>
-          </div>
-        </div>
+            ) : null
+          }
+        />
 
         {/* Overview Tab */}
         {activeTab === 'overview' && (
-          <div className="space-y-8">
-            {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              <Card>
-                <CardContent className="p-6">
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Total Users</p>
-                      <p className="text-3xl font-bold text-gray-900">{adminUsers.length}</p>
-                    </div>
-                    <div className="p-3 bg-blue-100 rounded-full">
-                      <Users className="h-6 w-6 text-blue-600" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Active Subdomains</p>
-                      <p className="text-3xl font-bold text-gray-900">
-                        {subdomains.filter(s => s.isActive).length}
+                      <p className="text-sm text-slate-500">Total Users</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {stats?.totalUsers ?? 0}
                       </p>
                     </div>
-                    <div className="p-3 bg-green-100 rounded-full">
-                      <Globe className="h-6 w-6 text-green-600" />
+                    <div className="rounded-xl bg-sky-50 p-3 text-sky-700">
+                      <Users className="h-5 w-5" />
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('users')}
+                    className="mt-3 text-xs font-medium text-emerald-700 hover:underline"
+                  >
+                    View all users
+                  </button>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardContent className="p-6">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Super Admins</p>
-                      <p className="text-3xl font-bold text-gray-900">
-                        {adminUsers.filter(u => u.role === 'super_admin').length}
+                      <p className="text-sm text-slate-500">Active Subdomains</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {stats?.activeSubdomains ?? 0}
                       </p>
                     </div>
-                    <div className="p-3 bg-purple-100 rounded-full">
-                      <Shield className="h-6 w-6 text-purple-600" />
+                    <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+                      <Globe className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('subdomains')}
+                    className="mt-3 text-xs font-medium text-emerald-700 hover:underline"
+                  >
+                    Manage subdomains
+                  </button>
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-500">Super Admins</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {stats?.superAdmins ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-100 p-3 text-slate-700">
+                      <Shield className="h-5 w-5" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardContent className="p-6">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-gray-600">Total Subdomains</p>
-                      <p className="text-3xl font-bold text-gray-900">{subdomains.length}</p>
+                      <p className="text-sm text-slate-500">Total Subdomains</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {stats?.totalSubdomains ?? 0}
+                      </p>
                     </div>
-                    <div className="p-3 bg-orange-100 rounded-full">
-                      <Activity className="h-6 w-6 text-orange-600" />
+                    <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
+                      <Activity className="h-5 w-5" />
                     </div>
                   </div>
                 </CardContent>
               </Card>
             </div>
 
-            {/* Recent Activity */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Users className="h-5 w-5 mr-2" />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center text-base">
+                    <Users className="mr-2 h-4 w-4 text-slate-500" />
                     Recent Users
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {adminUsers.slice(0, 5).map((user) => (
-                      <div key={user.id} className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <div className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center">
-                            <span className="text-sm font-medium text-gray-600">
-                              {user.username.charAt(0).toUpperCase()}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">{user.username}</p>
-                            <p className="text-sm text-gray-500">{user.email}</p>
-                          </div>
-                        </div>
-                        <Badge className={getRoleColor(user.role)}>
-                          {user.role.replace('_', ' ')}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
+                  <SATableWrap>
+                    <SATable>
+                      <SAThead>
+                        <tr>
+                          <SATh>User</SATh>
+                          <SATh>Role</SATh>
+                        </tr>
+                      </SAThead>
+                      <tbody>
+                        {(overview?.recentUsers || []).map((user) => (
+                          <SATr key={user.id}>
+                            <SATd>
+                              <p className="font-medium text-slate-900">{user.username}</p>
+                              <p className="text-xs text-slate-500">{user.email}</p>
+                            </SATd>
+                            <SATd>
+                              <Badge className={getRoleColor(user.role)}>
+                                {user.role.replace('_', ' ')}
+                              </Badge>
+                            </SATd>
+                          </SATr>
+                        ))}
+                        {(overview?.recentUsers || []).length === 0 ? (
+                          <SAEmptyRow colSpan={2} message="No recent users" />
+                        ) : null}
+                      </tbody>
+                    </SATable>
+                  </SATableWrap>
                 </CardContent>
               </Card>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Globe className="h-5 w-5 mr-2" />
+              <Card className="border-slate-200 shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center text-base">
+                    <Globe className="mr-2 h-4 w-4 text-slate-500" />
                     Recent Subdomains
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-4">
-                    {subdomains.slice(0, 5).map((subdomain) => (
-                      <div key={subdomain.id} className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900">{subdomain.villageName}</p>
-                          <p className="text-sm text-gray-500">{subdomain.subdomain}.mahagp.in</p>
-                        </div>
-                        <Badge className={getStatusColor(subdomain.status)}>
-                          {subdomain.status}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
+                  <SATableWrap>
+                    <SATable>
+                      <SAThead>
+                        <tr>
+                          <SATh>Village</SATh>
+                          <SATh>Status</SATh>
+                        </tr>
+                      </SAThead>
+                      <tbody>
+                        {(overview?.recentSubdomains || []).map((subdomain) => (
+                          <SATr key={subdomain.id}>
+                            <SATd>
+                              <p className="font-medium text-slate-900">{subdomain.villageName}</p>
+                              <p className="text-xs text-slate-500">
+                                {subdomain.subdomain}.mahagp.in
+                              </p>
+                            </SATd>
+                            <SATd>
+                              <Badge className={getStatusColor(subdomain.status)}>
+                                {subdomain.status}
+                              </Badge>
+                            </SATd>
+                          </SATr>
+                        ))}
+                        {(overview?.recentSubdomains || []).length === 0 ? (
+                          <SAEmptyRow colSpan={2} message="No recent subdomains" />
+                        ) : null}
+                      </tbody>
+                    </SATable>
+                  </SATableWrap>
                 </CardContent>
               </Card>
             </div>
@@ -574,21 +710,12 @@ export default function SuperAdminPage() {
 
         {/* Users Tab */}
         {activeTab === 'users' && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Admin Users</CardTitle>
-                  <CardDescription>Manage all admin users and their permissions</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {/* Search and Filter Controls */}
-              <div className="mb-6 flex flex-col sm:flex-row gap-4">
+          <div className="space-y-4">
+              <SAFilters>
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <div className="flex-1">
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <Input
                       placeholder="Search users by name or email..."
                       value={userSearchTerm}
@@ -601,7 +728,7 @@ export default function SuperAdminPage() {
                   <select
                     value={userRoleFilter}
                     onChange={(e) => setUserRoleFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="all">All Roles</option>
                     <option value="super_admin">Super Admin</option>
@@ -620,118 +747,107 @@ export default function SuperAdminPage() {
                   )}
                 </div>
               </div>
+              </SAFilters>
 
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left py-3 px-4">User</th>
-                      <th className="text-left py-3 px-4">Role</th>
-                      <th className="text-left py-3 px-4">Subdomain</th>
-                      <th className="text-left py-3 px-4">Status</th>
-                      <th className="text-left py-3 px-4">Created</th>
-                      <th className="text-left py-3 px-4">Actions</th>
+              <SATableWrap>
+                <SATable>
+                  <SAThead>
+                    <tr>
+                      <SATh>User</SATh>
+                      <SATh>Role</SATh>
+                      <SATh>Subdomain</SATh>
+                      <SATh>Status</SATh>
+                      <SATh>Created</SATh>
+                      <SATh>Actions</SATh>
                     </tr>
-                  </thead>
+                  </SAThead>
                   <tbody>
-                    {filteredUsers.map((user) => (
-                      <tr key={user.id} className="border-b hover:bg-gray-50">
-                        <td className="py-3 px-4">
-                          <div>
-                            <p className="font-medium">{user.username}</p>
-                            <p className="text-sm text-gray-500">{user.email}</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
+                    {pagedUsers.map((user) => (
+                      <SATr key={user.id}>
+                        <SATd>
+                          <p className="font-medium text-slate-900">{user.username}</p>
+                          <p className="text-xs text-slate-500">{user.email}</p>
+                        </SATd>
+                        <SATd>
                           <Badge className={getRoleColor(user.role)}>
                             {user.role.replace('_', ' ')}
                           </Badge>
-                        </td>
-                        <td className="py-3 px-4">
+                        </SATd>
+                        <SATd>
                           {user.subdomain ? (
-                            <span className="text-sm text-gray-600">
+                            <span className="text-slate-600">
                               {user.subdomain.subdomain}.mahagp.in
                             </span>
                           ) : (
-                            <span className="text-sm text-gray-400">No subdomain</span>
+                            <span className="text-slate-400">No subdomain</span>
                           )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge className={user.isActive ? 'bg-green-500' : 'bg-red-500'}>
+                        </SATd>
+                        <SATd>
+                          <Badge className={user.isActive ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}>
                             {user.isActive ? 'Active' : 'Inactive'}
                           </Badge>
-                        </td>
-                        <td className="py-3 px-4 text-sm text-gray-500">
+                        </SATd>
+                        <SATd className="text-slate-500">
                           {new Date(user.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex space-x-2">
-                            <Button 
-                              size="sm" 
+                        </SATd>
+                        <SATd>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
                               variant="outline"
                               onClick={() => openUserModal('view', user)}
                               title="View User"
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
-                            <Button 
-                              size="sm" 
+                            <Button
+                              size="sm"
                               variant="outline"
                               onClick={() => openUserModal('edit', user)}
                               title="Edit User"
                             >
                               <Edit className="h-4 w-4" />
                             </Button>
-                            {canDelete && user.role !== 'super_admin' && user.role !== 'super_admin_viewer' && (
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="text-red-600 hover:text-red-700"
-                                onClick={() => handleDeleteUser(user)}
-                                title="Delete User"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            )}
+                            {canDelete &&
+                              user.role !== 'super_admin' &&
+                              user.role !== 'super_admin_viewer' && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-red-600 hover:text-red-700"
+                                  onClick={() => handleDeleteUser(user)}
+                                  title="Delete User"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
                           </div>
-                        </td>
-                      </tr>
+                        </SATd>
+                      </SATr>
                     ))}
-                    {filteredUsers.length === 0 && (
-                      <tr>
-                        <td colSpan={6} className="py-8 text-center text-gray-500">
-                          No users found matching your criteria.
-                        </td>
-                      </tr>
-                    )}
+                    {pagedUsers.length === 0 ? (
+                      <SAEmptyRow colSpan={6} message="No users found matching your criteria." />
+                    ) : null}
                   </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
+                </SATable>
+              </SATableWrap>
+              <SuperAdminPagination
+                page={userPage}
+                pageSize={PAGE_SIZE}
+                total={filteredUsers.length}
+                onPageChange={setUserPage}
+              />
+          </div>
         )}
 
         {/* Subdomains Tab */}
         {activeTab === 'subdomains' && (
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Subdomains</CardTitle>
-                  <CardDescription>Manage all village subdomains</CardDescription>
-                </div>
-                <Button onClick={() => setSubdomainRegisterModal(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Subdomain
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {/* Search and Filter Controls */}
-              <div className="mb-6 flex flex-col gap-4">
+          <div className="space-y-4">
+              <SAFilters>
+              <div className="flex flex-col gap-4">
                 <div className="flex-1">
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <Input
                       placeholder="Search subdomains by village name or contact..."
                       value={subdomainSearchTerm}
@@ -740,11 +856,11 @@ export default function SuperAdminPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4">
                   <select
                     value={subdomainStatusFilter}
                     onChange={(e) => setSubdomainStatusFilter(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
                   >
                     <option value="all">All Status</option>
                     <option value="active">Active</option>
@@ -807,12 +923,12 @@ export default function SuperAdminPage() {
                     disabled={!selectedSubDistrictId}
                   />
                 </div>
-                <div className="flex flex-col md:flex-row gap-2 items-start md:items-center">
+                <div className="flex flex-col items-start gap-2 md:flex-row md:items-center">
                   <div className="flex gap-2">
                     <select
                       value={subdomainSortKey}
                       onChange={(e) => setSubdomainSortKey(e.target.value as any)}
-                      className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
                     >
                       <option value="createdAt">Sort by: Created</option>
                       <option value="villageName">Sort by: Village Name</option>
@@ -822,7 +938,7 @@ export default function SuperAdminPage() {
                     <select
                       value={subdomainSortDir}
                       onChange={(e) => setSubdomainSortDir(e.target.value as any)}
-                      className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
                     >
                       <option value="asc">Asc</option>
                       <option value="desc">Desc</option>
@@ -858,143 +974,119 @@ export default function SuperAdminPage() {
                   </div>
                 </div>
               </div>
+              </SAFilters>
 
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left py-3 px-4">Village</th>
-                      <th className="text-left py-3 px-4">Subdomain</th>
-                      <th className="text-left py-3 px-4">Contact</th>
-                      <th className="text-left py-3 px-4">Status</th>
-                      <th className="text-left py-3 px-4">Subscription</th>
-                      <th className="text-left py-3 px-4">Created</th>
-                      <th className="text-left py-3 px-4">Actions</th>
+              <SATableWrap>
+                <SATable>
+                  <SAThead>
+                    <tr>
+                      <SATh>Village</SATh>
+                      <SATh>Subdomain</SATh>
+                      <SATh>Contact</SATh>
+                      <SATh>Status</SATh>
+                      <SATh>Subscription</SATh>
+                      <SATh>Created</SATh>
+                      <SATh>Actions</SATh>
                     </tr>
-                  </thead>
+                  </SAThead>
                   <tbody>
-                    {sortedSubdomains.map((subdomain) => {
+                    {pagedSubdomains.map((subdomain) => {
                       const subBadge = getSubscriptionBadge(subdomain);
                       return (
-                      <tr key={subdomain.id} className="border-b hover:bg-gray-50">
-                        <td className="py-3 px-4">
-                          <div>
-                            <p className="font-medium">{subdomain.villageName}</p>
-                            <p className="text-sm text-gray-500">{subdomain.villageNameEn}</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="text-sm font-mono text-blue-600">
-                            {subdomain.subdomain}.mahagp.in
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div>
-                            <p className="text-sm">{subdomain.contactPerson}</p>
-                            <p className="text-sm text-gray-500">{subdomain.email}</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge className={getStatusColor(subdomain.status)}>
-                            {subdomain.status}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge className={subBadge.className}>{subBadge.label}</Badge>
-                          <p className="mt-1 text-xs text-gray-500">
-                            {subdomain.subscriptionEndsAt
-                              ? `Paid until ${new Date(subdomain.subscriptionEndsAt).toLocaleDateString()}`
-                              : subdomain.trialEndsAt
-                                ? `Trial until ${new Date(subdomain.trialEndsAt).toLocaleDateString()}`
-                                : '—'}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-sm text-gray-500">
-                          {new Date(subdomain.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex space-x-2">
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => openSubdomainModal('view', subdomain)}
-                              title="View Subdomain"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => openSubdomainModal('edit', subdomain)}
-                              title="Edit Subdomain"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-emerald-700"
-                              onClick={() =>
-                                setActivationModal({ isOpen: true, subdomain })
-                              }
-                              title="Generate activation code"
-                            >
-                              <KeyRound className="h-4 w-4" />
-                            </Button>
-                            {canDelete && (
-                              <Button 
-                                size="sm" 
-                                variant="outline" 
-                                className="text-red-600 hover:text-red-700"
-                                onClick={() => handleDeleteSubdomain(subdomain)}
-                                title="Delete Subdomain"
+                        <SATr key={subdomain.id}>
+                          <SATd>
+                            <p className="font-medium text-slate-900">{subdomain.villageName}</p>
+                            <p className="text-xs text-slate-500">{subdomain.villageNameEn}</p>
+                          </SATd>
+                          <SATd>
+                            <span className="font-mono text-sky-700">
+                              {subdomain.subdomain}.mahagp.in
+                            </span>
+                          </SATd>
+                          <SATd>
+                            <p className="text-slate-800">{subdomain.contactPerson}</p>
+                            <p className="text-xs text-slate-500">{subdomain.email}</p>
+                          </SATd>
+                          <SATd>
+                            <Badge className={getStatusColor(subdomain.status)}>
+                              {subdomain.status}
+                            </Badge>
+                          </SATd>
+                          <SATd>
+                            <Badge className={subBadge.className}>{subBadge.label}</Badge>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {subdomain.subscriptionEndsAt
+                                ? `Paid until ${new Date(subdomain.subscriptionEndsAt).toLocaleDateString()}`
+                                : subdomain.trialEndsAt
+                                  ? `Trial until ${new Date(subdomain.trialEndsAt).toLocaleDateString()}`
+                                  : '—'}
+                            </p>
+                          </SATd>
+                          <SATd className="text-slate-500">
+                            {new Date(subdomain.createdAt).toLocaleDateString()}
+                          </SATd>
+                          <SATd>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openSubdomainModal('view', subdomain)}
+                                title="View Subdomain"
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Eye className="h-4 w-4" />
                               </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    )})}
-                    {filteredSubdomains.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="py-8 text-center text-gray-500">
-                          No subdomains found matching your criteria.
-                        </td>
-                      </tr>
-                    )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openSubdomainModal('edit', subdomain)}
+                                title="Edit Subdomain"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-emerald-700"
+                                onClick={() =>
+                                  setActivationModal({ isOpen: true, subdomain })
+                                }
+                                title="Generate activation code"
+                              >
+                                <KeyRound className="h-4 w-4" />
+                              </Button>
+                              {canDelete && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-red-600 hover:text-red-700"
+                                  onClick={() => handleDeleteSubdomain(subdomain)}
+                                  title="Delete Subdomain"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </SATd>
+                        </SATr>
+                      );
+                    })}
+                    {pagedSubdomains.length === 0 ? (
+                      <SAEmptyRow
+                        colSpan={7}
+                        message="No subdomains found matching your criteria."
+                      />
+                    ) : null}
                   </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-
-        {/* Campaign Forms Tab */}
-        {activeTab === 'campaign-forms' && (
-          <div className="space-y-6">
-            <div className="text-center py-12">
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Campaign Forms</h3>
-              <p className="text-gray-500 mb-4">Create and manage flexible campaign forms for village evaluation</p>
-              <div className="flex justify-center space-x-4">
-                <Link href="/super-admin/campaign-forms">
-                  <Button>
-                    <FileText className="w-4 h-4 mr-2" />
-                    Manage Forms
-                  </Button>
-                </Link>
-                <Link href="/super-admin/campaign-forms/builder/new">
-                  <Button variant="outline">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Create New Form
-                  </Button>
-                </Link>
-              </div>
-            </div>
+                </SATable>
+              </SATableWrap>
+              <SuperAdminPagination
+                page={subdomainPage}
+                pageSize={PAGE_SIZE}
+                total={sortedSubdomains.length}
+                onPageChange={setSubdomainPage}
+              />
           </div>
         )}
-      </div>
 
       {/* User Management Modal */}
       <UserManagementModal

@@ -1,15 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { ArrowLeft, Save, Settings } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { SAPageHeader } from '@/components/admin/super-admin-ui';
 
 type SettingsForm = {
   trialDays: number;
@@ -114,39 +114,28 @@ export default function SuperAdminSettingsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="border-b bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Link href="/super-admin">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
-              </Button>
-            </Link>
-            <div className="flex items-center gap-2">
-              <Settings className="h-5 w-5 text-gray-700" />
-              <h1 className="text-xl font-semibold">Platform Settings</h1>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="w-full space-y-4 pb-20">
+      <SAPageHeader
+        title="Platform Settings"
+        description="Landing footer contact and subscription configuration"
+      />
 
-      <div className="mx-auto max-w-4xl px-6 py-8">
-        {loading ? (
-          <p className="text-gray-500">Loading...</p>
-        ) : (
-          <form onSubmit={handleSave} className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Landing footer / contact</CardTitle>
+      {loading ? (
+        <p className="text-slate-500">Loading...</p>
+      ) : (
+        <form id="platform-settings-form" onSubmit={handleSave} className="space-y-5">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <Card className="border-slate-200 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Landing footer / contact</CardTitle>
                 <CardDescription>
-                  Shown on the main MahaGP landing page footer (email, phone, address, copyright).
-                  Use <code className="text-xs">{'{year}'}</code> in copyright for the current year.
+                  Main MahaGP landing footer. Use{' '}
+                  <code className="rounded bg-slate-100 px-1 text-xs">{'{year}'}</code> in
+                  copyright for the current year.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="siteNameMr">Site name (Marathi)</Label>
                     <Input
@@ -183,7 +172,7 @@ export default function SuperAdminSettingsPage() {
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="contactEmail">Email</Label>
                     <Input
@@ -207,18 +196,17 @@ export default function SuperAdminSettingsPage() {
                       }
                     />
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="contactAddress">Address / location</Label>
-                  <Input
-                    id="contactAddress"
-                    value={form.contactAddress}
-                    disabled={!canEdit}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, contactAddress: e.target.value }))
-                    }
-                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="contactAddress">Address / location</Label>
+                    <Input
+                      id="contactAddress"
+                      value={form.contactAddress}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, contactAddress: e.target.value }))
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -236,19 +224,18 @@ export default function SuperAdminSettingsPage() {
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Platform subscription</CardTitle>
+            <Card className="border-slate-200 shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Platform subscription</CardTitle>
                 <CardDescription>
-                  Trial days apply to newly created websites. WhatsApp number is used for
-                  village admin purchase requests. Placeholders:{' '}
+                  Trial for new sites and WhatsApp purchase flow. Placeholders:{' '}
                   <code className="text-xs">
                     {'{domain} {villageName} {contactPerson} {email} {phone} {subdomainId}'}
                   </code>
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
                     <Label htmlFor="trialDays">Free trial days</Label>
                     <Input
@@ -280,29 +267,29 @@ export default function SuperAdminSettingsPage() {
                       }
                     />
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="whatsappNumber">WhatsApp number (with country code)</Label>
-                  <Input
-                    id="whatsappNumber"
-                    placeholder="919876543210"
-                    value={form.whatsappNumber}
-                    disabled={!canEdit}
-                    onChange={(e) =>
-                      setForm((f) => ({
-                        ...f,
-                        whatsappNumber: e.target.value.replace(/\D/g, ''),
-                      }))
-                    }
-                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="whatsappNumber">WhatsApp number</Label>
+                    <Input
+                      id="whatsappNumber"
+                      placeholder="919876543210"
+                      value={form.whatsappNumber}
+                      disabled={!canEdit}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          whatsappNumber: e.target.value.replace(/\D/g, ''),
+                        }))
+                      }
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="whatsappMessageTemplate">WhatsApp message template</Label>
                   <Textarea
                     id="whatsappMessageTemplate"
-                    rows={8}
+                    rows={10}
+                    className="min-h-[220px]"
                     value={form.whatsappMessageTemplate}
                     disabled={!canEdit}
                     onChange={(e) =>
@@ -315,20 +302,26 @@ export default function SuperAdminSettingsPage() {
                 </div>
               </CardContent>
             </Card>
+          </div>
 
-            {canEdit ? (
-              <Button type="submit" disabled={saving}>
+          {canEdit ? (
+            <div className="flex justify-end border-t border-slate-200 pt-4">
+              <Button
+                type="submit"
+                disabled={saving}
+                className="bg-emerald-600 hover:bg-emerald-700"
+              >
                 <Save className="mr-2 h-4 w-4" />
                 {saving ? 'Saving...' : 'Save settings'}
               </Button>
-            ) : (
-              <p className="text-sm text-amber-700">
-                View-only: login as full super_admin to edit.
-              </p>
-            )}
-          </form>
-        )}
-      </div>
+            </div>
+          ) : (
+            <p className="text-sm text-amber-700">
+              View-only: login as full super_admin to edit.
+            </p>
+          )}
+        </form>
+      )}
     </div>
   );
 }
