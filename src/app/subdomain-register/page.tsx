@@ -19,6 +19,7 @@ import {
   X,
   Eye,
   EyeOff,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVillageData } from '@/hooks/useVillageData';
@@ -26,7 +27,98 @@ import { InfiniteSelect } from '@/components/ui/infinite-select';
 
 const DEFAULT_ADMIN_PASSWORD = 'admin123';
 
-type WizardStep = 'location' | 'villageNames' | 'contact' | 'password' | 'success';
+function downloadCredentialsScreenshot(data: {
+  subdomain: string;
+  adminUrl: string;
+  username: string;
+  password: string;
+  villageName?: string;
+}) {
+  const width = 900;
+  const height = 620;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas not supported');
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#f0f9ff');
+  bg.addColorStop(1, '#ecfdf5');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Card
+  ctx.fillStyle = '#ffffff';
+  roundRect(ctx, 48, 48, width - 96, height - 96, 24);
+  ctx.fill();
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 3;
+  roundRect(ctx, 48, 48, width - 96, height - 96, 24);
+  ctx.stroke();
+
+  // Title
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 36px Arial, sans-serif';
+  ctx.fillText('MahaGP - लॉगिन तपशील', 90, 130);
+
+  ctx.fillStyle = '#0369a1';
+  ctx.font = '24px Arial, sans-serif';
+  ctx.fillText(`${data.subdomain}.mahagp.in`, 90, 175);
+
+  if (data.villageName) {
+    ctx.fillStyle = '#475569';
+    ctx.font = '20px Arial, sans-serif';
+    ctx.fillText(`गाव: ${data.villageName}`, 90, 215);
+  }
+
+  const rows = [
+    ['व्यवस्थापक URL', data.adminUrl],
+    ['वापरकर्ता नाव', data.username],
+    ['पासवर्ड', data.password],
+  ];
+
+  let y = 270;
+  rows.forEach(([label, value]) => {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '18px Arial, sans-serif';
+    ctx.fillText(label, 90, y);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 26px Consolas, monospace';
+    ctx.fillText(value, 90, y + 36);
+    y += 90;
+  });
+
+  ctx.fillStyle = '#b45309';
+  ctx.font = '18px Arial, sans-serif';
+  ctx.fillText('कृपया हा स्क्रीनशॉट सुरक्षित ठेवा.', 90, height - 90);
+
+  const link = document.createElement('a');
+  link.download = `${data.subdomain}-mahagp-credentials.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+type WizardStep = 'location' | 'details' | 'password' | 'success';
 
 interface SubdomainFormData {
   subdomain: string;
@@ -48,8 +140,7 @@ interface SubdomainFormData {
 
 const STEP_LABELS: Record<Exclude<WizardStep, 'success'>, string> = {
   location: 'स्थान व सबडोमेन',
-  villageNames: 'गावाचे नाव',
-  contact: 'संपर्क माहिती',
+  details: 'गाव व संपर्क',
   password: 'पासवर्ड',
 };
 
@@ -68,6 +159,7 @@ export default function SubdomainRegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isOpeningAccount, setIsOpeningAccount] = useState(false);
+  const [isDownloadingScreenshot, setIsDownloadingScreenshot] = useState(false);
   const [showPassword, setShowPassword] = useState(true);
   const [submissionData, setSubmissionData] = useState<{
     subdomain?: string;
@@ -119,7 +211,7 @@ export default function SubdomainRegisterPage() {
   } = useVillageData();
 
   const progressSteps = useMemo(
-    () => (['location', 'villageNames', 'contact', 'password'] as const),
+    () => (['location', 'details', 'password'] as const),
     []
   );
 
@@ -336,7 +428,7 @@ export default function SubdomainRegisterPage() {
       setShowOtpModal(false);
       setOtp('');
       autofillVillageNamesFromSelection();
-      setStep('villageNames');
+      setStep('details');
       toast.success('OTP यशस्वी!');
     } catch {
       toast.error('नेटवर्क त्रुटी');
@@ -374,7 +466,7 @@ export default function SubdomainRegisterPage() {
       setOtpRequired(false);
       setUpdateToken(data.updateToken || '');
       autofillVillageNamesFromSelection();
-      setStep('villageNames');
+      setStep('details');
       toast.success('OTP बायपास सक्रिय — पुढे जा');
     } catch {
       toast.error('नेटवर्क त्रुटी');
@@ -418,7 +510,7 @@ export default function SubdomainRegisterPage() {
       setExistsOnStep1(false);
       setUpdateToken('');
       autofillVillageNamesFromSelection();
-      setStep('villageNames');
+      setStep('details');
     } catch {
       toast.error('नेटवर्क त्रुटी');
     } finally {
@@ -457,15 +549,11 @@ export default function SubdomainRegisterPage() {
     return () => clearTimeout(timer);
   }, [formData.subdomain, step]);
 
-  const goNextFromVillageNames = () => {
+  const goNextFromDetails = () => {
     if (!formData.villageName.trim() || !formData.villageNameEn.trim()) {
       toast.error('कृपया गावाचे मराठी आणि इंग्रजी नाव भरा');
       return;
     }
-    setStep('contact');
-  };
-
-  const goNextFromContact = () => {
     if (!formData.contactPerson.trim()) {
       toast.error('कृपया पूर्ण नाव भरा');
       return;
@@ -566,8 +654,7 @@ export default function SubdomainRegisterPage() {
             </CardTitle>
             <CardDescription>
               {step === 'location' && 'जिल्हा, तालुका, गाव आणि सबडोमेन निवडा'}
-              {step === 'villageNames' && 'गावाचे मराठी व इंग्रजी नाव तपासा / संपादित करा'}
-              {step === 'contact' && 'संपर्क माहिती भरा किंवा अपडेट करा'}
+              {step === 'details' && 'संपर्क माहिती आणि गावाचे नाव तपासा / भरा'}
               {step === 'password' && 'पासवर्ड सेट करा (डीफॉल्ट: admin123)'}
               {step === 'success' && 'नोंदणी पूर्ण'}
             </CardDescription>
@@ -591,6 +678,7 @@ export default function SubdomainRegisterPage() {
                       const selectedDistrict =
                         option || districts.find((d) => d.id === value);
                       setSelectedVillageOption(null);
+                      setExistsOnStep1(false);
                       setFormData({
                         ...formData,
                         districtId: value,
@@ -601,7 +689,9 @@ export default function SubdomainRegisterPage() {
                         villageNameLocal: '',
                         villageName: '',
                         villageNameEn: '',
+                        subdomain: '',
                       });
+                      setValidationErrors((prev) => ({ ...prev, subdomain: '' }));
                       clearSubDistricts();
                       clearVillages();
                       if (value) fetchSubDistricts(value);
@@ -636,6 +726,7 @@ export default function SubdomainRegisterPage() {
                       const selectedSubDistrict =
                         option || subDistricts.find((sd) => sd.id === value);
                       setSelectedVillageOption(null);
+                      setExistsOnStep1(false);
                       setFormData({
                         ...formData,
                         subDistrictId: value,
@@ -644,7 +735,9 @@ export default function SubdomainRegisterPage() {
                         villageNameLocal: '',
                         villageName: '',
                         villageNameEn: '',
+                        subdomain: '',
                       });
+                      setValidationErrors((prev) => ({ ...prev, subdomain: '' }));
                       clearVillages();
                       if (value) fetchVillages(value, villageSearchTerm);
                     }}
@@ -688,13 +781,35 @@ export default function SubdomainRegisterPage() {
                             }
                           : null
                       );
+                      // Suggest subdomain from English village name when empty
+                      const suggested = english
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]+/g, '')
+                        .slice(0, 20);
+                      const nextSubdomain =
+                        !formData.subdomain && suggested.length >= 3
+                          ? suggested
+                          : formData.subdomain;
+                      setExistsOnStep1(false);
                       setFormData({
                         ...formData,
                         villageId: value,
                         villageNameLocal: hasDevanagari ? marathi : marathi || english,
                         villageName: hasDevanagari ? marathi : marathi || english,
                         villageNameEn: english,
+                        subdomain: nextSubdomain,
                       });
+                      if (nextSubdomain && nextSubdomain !== formData.subdomain) {
+                        const domainValidation = validateDomain(nextSubdomain);
+                        if (!domainValidation.valid) {
+                          setValidationErrors((prev) => ({
+                            ...prev,
+                            subdomain: domainValidation.message,
+                          }));
+                        } else {
+                          setValidationErrors((prev) => ({ ...prev, subdomain: '' }));
+                        }
+                      }
                     }}
                     placeholder="गाव निवडा / Select Village"
                     loading={villageLoading.villages}
@@ -719,8 +834,25 @@ export default function SubdomainRegisterPage() {
                       onChange={(e) =>
                         handleFieldChange('subdomain', e.target.value.toLowerCase())
                       }
-                      placeholder="आपल्या-गावाचे-नाव"
-                      className={`flex-1 ${validationErrors.subdomain ? 'border-red-500' : ''}`}
+                      placeholder={
+                        formData.districtId &&
+                        formData.subDistrictId &&
+                        formData.villageId
+                          ? 'आपल्या-गावाचे-नाव'
+                          : 'आधी जिल्हा, तालुका आणि गाव निवडा'
+                      }
+                      disabled={
+                        !formData.districtId ||
+                        !formData.subDistrictId ||
+                        !formData.villageId
+                      }
+                      className={`flex-1 ${validationErrors.subdomain ? 'border-red-500' : ''} ${
+                        !formData.districtId ||
+                        !formData.subDistrictId ||
+                        !formData.villageId
+                          ? 'bg-slate-100 cursor-not-allowed'
+                          : ''
+                      }`}
                     />
                     <Badge variant="outline" className="whitespace-nowrap">
                       .mahagp.in
@@ -731,8 +863,12 @@ export default function SubdomainRegisterPage() {
                       validationErrors.subdomain ? 'text-red-500' : 'text-slate-500'
                     }`}
                   >
-                    {validationErrors.subdomain ||
-                      'फक्त लोअरकेस अक्षरे, संख्या आणि हायफन परवानगी (3-20 अक्षरे)'}
+                    {!formData.districtId ||
+                    !formData.subDistrictId ||
+                    !formData.villageId
+                      ? 'सबडोमेन लिहिण्यासाठी आधी जिल्हा, तालुका आणि गाव निवडा'
+                      : validationErrors.subdomain ||
+                        'फक्त लोअरकेस अक्षरे, संख्या आणि हायफन परवानगी (3-20 अक्षरे)'}
                   </p>
                 </div>
 
@@ -773,47 +909,7 @@ export default function SubdomainRegisterPage() {
               </>
             )}
 
-            {step === 'villageNames' && (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="villageName">गावाचे नाव (मराठी)</Label>
-                    <Input
-                      id="villageName"
-                      value={formData.villageName}
-                      onChange={(e) =>
-                        setFormData({ ...formData, villageName: e.target.value })
-                      }
-                      placeholder="गावाचे नाव"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="villageNameEn">गावाचे नाव (इंग्रजी)</Label>
-                    <Input
-                      id="villageNameEn"
-                      value={formData.villageNameEn}
-                      onChange={(e) =>
-                        setFormData({ ...formData, villageNameEn: e.target.value })
-                      }
-                      placeholder="Village Name"
-                    />
-                  </div>
-                </div>
-                <p className="text-sm text-slate-500">
-                  गाव निवडीनुसार आपोआप भरले आहे. गरज असल्यास संपादित करा.
-                </p>
-                <div className="flex gap-3">
-                  <Button type="button" variant="outline" onClick={() => setStep('location')}>
-                    मागे
-                  </Button>
-                  <Button type="button" className="flex-1" onClick={goNextFromVillageNames}>
-                    पुढे जा
-                  </Button>
-                </div>
-              </>
-            )}
-
-            {step === 'contact' && (
+            {step === 'details' && (
               <>
                 <div className="rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-900">
                   ही संपर्क माहिती नंतर बदलता येते. कृपया योग्य तपशील भरा.
@@ -868,15 +964,43 @@ export default function SubdomainRegisterPage() {
                     </div>
                   </div>
                 </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold">गावाचे नाव</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="villageName">गावाचे नाव (मराठी)</Label>
+                      <Input
+                        id="villageName"
+                        value={formData.villageName}
+                        onChange={(e) =>
+                          setFormData({ ...formData, villageName: e.target.value })
+                        }
+                        placeholder="गावाचे नाव"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="villageNameEn">गावाचे नाव (इंग्रजी)</Label>
+                      <Input
+                        id="villageNameEn"
+                        value={formData.villageNameEn}
+                        onChange={(e) =>
+                          setFormData({ ...formData, villageNameEn: e.target.value })
+                        }
+                        placeholder="Village Name"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-sm text-slate-500">
+                    गाव निवडीनुसार आपोआप भरले आहे. गरज असल्यास संपादित करा.
+                  </p>
+                </div>
+
                 <div className="flex gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setStep('villageNames')}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setStep('location')}>
                     मागे
                   </Button>
-                  <Button type="button" className="flex-1" onClick={goNextFromContact}>
+                  <Button type="button" className="flex-1" onClick={goNextFromDetails}>
                     पुढे जा
                   </Button>
                 </div>
@@ -915,7 +1039,7 @@ export default function SubdomainRegisterPage() {
                   </p>
                 </div>
                 <div className="flex gap-3">
-                  <Button type="button" variant="outline" onClick={() => setStep('contact')}>
+                  <Button type="button" variant="outline" onClick={() => setStep('details')}>
                     मागे
                   </Button>
                   <Button
@@ -978,47 +1102,90 @@ export default function SubdomainRegisterPage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  className="w-full"
-                  disabled={
-                    isOpeningAccount ||
-                    !submissionData.credentials?.username ||
-                    !submissionData.credentials?.password
-                  }
-                  onClick={async () => {
-                    if (!submissionData.credentials) return;
-                    setIsOpeningAccount(true);
-                    try {
-                      const login = await signIn('credentials', {
-                        username: submissionData.credentials.username,
-                        password: submissionData.credentials.password,
-                        redirect: false,
-                      });
-                      if (!login?.ok) {
-                        toast.error('लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.');
-                        setIsOpeningAccount(false);
-                        return;
-                      }
-                      toast.success('आपले खाते उघडत आहे...');
-                      const subdomain =
-                        submissionData.subdomain || formData.subdomain;
-                      const host =
-                        typeof window !== 'undefined' ? window.location.hostname : '';
-                      const isLocal = host === 'localhost' || host === '127.0.0.1';
-                      if (!isLocal && subdomain) {
-                        window.location.href = `https://${subdomain}.mahagp.in/admin`;
-                      } else {
-                        router.push('/admin');
-                      }
-                    } catch {
-                      toast.error('खाते उघडता आले नाही');
-                      setIsOpeningAccount(false);
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:flex-1 border-amber-300 text-amber-900 hover:bg-amber-50"
+                    disabled={
+                      isDownloadingScreenshot ||
+                      !submissionData.credentials?.username ||
+                      !submissionData.credentials?.password
                     }
-                  }}
-                >
-                  {isOpeningAccount ? 'उघडत आहे...' : 'आपले खाते उघडा'}
-                </Button>
+                    onClick={() => {
+                      if (!submissionData.credentials) return;
+                      setIsDownloadingScreenshot(true);
+                      try {
+                        const subdomain =
+                          submissionData.subdomain || formData.subdomain;
+                        downloadCredentialsScreenshot({
+                          subdomain,
+                          adminUrl:
+                            submissionData.adminUrl ||
+                            `https://${subdomain}.mahagp.in/admin`,
+                          username: submissionData.credentials.username,
+                          password: submissionData.credentials.password,
+                          villageName: formData.villageName || formData.villageNameEn,
+                        });
+                        toast.success('स्क्रीनशॉट डाउनलोड झाला');
+                      } catch {
+                        toast.error('स्क्रीनशॉट डाउनलोड अयशस्वी');
+                      } finally {
+                        setIsDownloadingScreenshot(false);
+                      }
+                    }}
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    {isDownloadingScreenshot
+                      ? 'डाउनलोड होत आहे...'
+                      : 'स्क्रीनशॉट डाउनलोड करा'}
+                  </Button>
+                  <Button
+                    type="button"
+                    className="w-full sm:flex-1"
+                    disabled={
+                      isOpeningAccount ||
+                      !submissionData.credentials?.username ||
+                      !submissionData.credentials?.password
+                    }
+                    onClick={async () => {
+                      if (!submissionData.credentials) return;
+                      setIsOpeningAccount(true);
+                      try {
+                        const login = await signIn('credentials', {
+                          username: submissionData.credentials.username,
+                          password: submissionData.credentials.password,
+                          redirect: false,
+                        });
+                        if (!login?.ok) {
+                          toast.error(
+                            'लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.'
+                          );
+                          setIsOpeningAccount(false);
+                          return;
+                        }
+                        toast.success('आपले खाते उघडत आहे...');
+                        const subdomain =
+                          submissionData.subdomain || formData.subdomain;
+                        const host =
+                          typeof window !== 'undefined'
+                            ? window.location.hostname
+                            : '';
+                        const isLocal = host === 'localhost' || host === '127.0.0.1';
+                        if (!isLocal && subdomain) {
+                          window.location.href = `https://${subdomain}.mahagp.in/admin`;
+                        } else {
+                          router.push('/admin');
+                        }
+                      } catch {
+                        toast.error('खाते उघडता आले नाही');
+                        setIsOpeningAccount(false);
+                      }
+                    }}
+                  >
+                    {isOpeningAccount ? 'उघडत आहे...' : 'आपले खाते उघडा'}
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
