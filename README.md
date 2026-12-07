@@ -2,6 +2,7 @@
 
 एक आधुनिक, प्रतिसादी आणि SEO-अनुकूलित ग्रामपंचायत वेबसाइट Next.js 14+, TypeScript, Tailwind CSS आणि shadcn/ui वापरून तयार केली आहे.
 
+
 ## ✨ वैशिष्ट्ये
 
 - 🚀 **Next.js 14+** - App Router सह आधुनिक React फ्रेमवर्क
