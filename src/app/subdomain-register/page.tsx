@@ -573,6 +573,50 @@ export default function SubdomainRegisterPage() {
     setStep('password');
   };
 
+  const openAdminAccount = async (payload: {
+    subdomain?: string;
+    credentials?: { username: string; password: string };
+    adminUrl?: string;
+  }) => {
+    const username = payload.credentials?.username;
+    const password = payload.credentials?.password;
+    const subdomain = payload.subdomain || formData.subdomain;
+    if (!username || !password) {
+      toast.error('क्रेडेन्शियल्स उपलब्ध नाहीत. कृपया स्वतः लॉगिन करा.');
+      return false;
+    }
+
+    setIsOpeningAccount(true);
+    try {
+      const login = await signIn('credentials', {
+        username,
+        password,
+        redirect: false,
+      });
+      if (!login?.ok) {
+        toast.error('लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.');
+        return false;
+      }
+
+      toast.success('आपले खाते उघडत आहे...');
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      const isLocal = host === 'localhost' || host === '127.0.0.1';
+      if (!isLocal && subdomain) {
+        // Shared cookie domain (.mahagp.in) keeps this session on the village host
+        window.location.href =
+          payload.adminUrl || `https://${subdomain}.mahagp.in/admin`;
+      } else {
+        router.push('/admin');
+      }
+      return true;
+    } catch {
+      toast.error('खाते उघडता आले नाही');
+      return false;
+    } finally {
+      setIsOpeningAccount(false);
+    }
+  };
+
   const submitRegistration = async () => {
     if (!formData.password || formData.password.length < 6) {
       toast.error('पासवर्ड किमान 6 अक्षरे असावा');
@@ -604,6 +648,15 @@ export default function SubdomainRegisterPage() {
       setSubmissionData(result);
       setStep('success');
       toast.success(result.message || 'यशस्वी!');
+
+      // Auto-login after final step (session cookie shared across *.mahagp.in)
+      if (result?.credentials?.username && result?.credentials?.password) {
+        await openAdminAccount({
+          subdomain: result.subdomain || formData.subdomain,
+          credentials: result.credentials,
+          adminUrl: result.adminUrl,
+        });
+      }
     } catch {
       toast.error('नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.');
     } finally {
@@ -1148,40 +1201,7 @@ export default function SubdomainRegisterPage() {
                       !submissionData.credentials?.username ||
                       !submissionData.credentials?.password
                     }
-                    onClick={async () => {
-                      if (!submissionData.credentials) return;
-                      setIsOpeningAccount(true);
-                      try {
-                        const login = await signIn('credentials', {
-                          username: submissionData.credentials.username,
-                          password: submissionData.credentials.password,
-                          redirect: false,
-                        });
-                        if (!login?.ok) {
-                          toast.error(
-                            'लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.'
-                          );
-                          setIsOpeningAccount(false);
-                          return;
-                        }
-                        toast.success('आपले खाते उघडत आहे...');
-                        const subdomain =
-                          submissionData.subdomain || formData.subdomain;
-                        const host =
-                          typeof window !== 'undefined'
-                            ? window.location.hostname
-                            : '';
-                        const isLocal = host === 'localhost' || host === '127.0.0.1';
-                        if (!isLocal && subdomain) {
-                          window.location.href = `https://${subdomain}.mahagp.in/admin`;
-                        } else {
-                          router.push('/admin');
-                        }
-                      } catch {
-                        toast.error('खाते उघडता आले नाही');
-                        setIsOpeningAccount(false);
-                      }
-                    }}
+                    onClick={() => void openAdminAccount(submissionData)}
                   >
                     {isOpeningAccount ? 'उघडत आहे...' : 'आपले खाते उघडा'}
                   </Button>

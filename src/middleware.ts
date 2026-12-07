@@ -5,6 +5,13 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hostname = request.headers.get('host') || '';
   const secret = process.env.NEXTAUTH_SECRET;
+  const secureCookie =
+    process.env.NODE_ENV === 'production' ||
+    (process.env.NEXTAUTH_URL || '').startsWith('https://') ||
+    request.nextUrl.protocol === 'https:';
+
+  const readToken = () =>
+    getToken({ req: request as any, secret, secureCookie });
   
   // Skip middleware for static files and public pages
   if (
@@ -21,7 +28,7 @@ export async function middleware(request: NextRequest) {
   const isSuperAdminLogin = pathname === '/super-admin-login';
 
   if (isSuperAdmin && !isSuperAdminLogin) {
-    const token = await getToken({ req: request as any, secret });
+    const token = await readToken();
     const role = (token as any)?.role;
     if (!token || (role !== 'super_admin' && role !== 'super_admin_viewer')) {
       const url = request.nextUrl.clone();
@@ -38,7 +45,7 @@ export async function middleware(request: NextRequest) {
   const isSubdomainAdmin = /^\/subdomain\/[^/]+\/admin(\/.*)?$/.test(pathname);
 
   if ((isAdminBase && !isAdminLogin && !isAdminResetPassword) || isSubdomainAdmin) {
-    const token = await getToken({ req: request as any, secret });
+    const token = await readToken();
     if (!token) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin-login';

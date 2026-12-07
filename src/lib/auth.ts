@@ -20,11 +20,35 @@ function getSubdomainFromHostname(hostname: string): string | null {
   return null;
 }
 
+const isProd = process.env.NODE_ENV === 'production';
+const cookieDomain =
+  process.env.NEXTAUTH_COOKIE_DOMAIN ||
+  (isProd ? '.mahagp.in' : undefined);
+const useSecureCookies =
+  isProd || (process.env.NEXTAUTH_URL || '').startsWith('https://');
+
 export const authOptions: NextAuthOptions = {
   session: { strategy: 'jwt' },
   pages: {
-    signIn: '/admin/login',
+    signIn: '/admin-login',
   },
+  // Share session across *.mahagp.in so register → subdomain /admin stays logged in
+  cookies: cookieDomain
+    ? {
+        sessionToken: {
+          name: useSecureCookies
+            ? '__Secure-next-auth.session-token'
+            : 'next-auth.session-token',
+          options: {
+            httpOnly: true,
+            sameSite: 'lax',
+            path: '/',
+            secure: useSecureCookies,
+            domain: cookieDomain,
+          },
+        },
+      }
+    : undefined,
   providers: [
     CredentialsProvider({
       name: 'Credentials',
