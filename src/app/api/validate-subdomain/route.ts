@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
+import { maskEmail } from '@/lib/register-otp';
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,27 +8,34 @@ export async function GET(request: NextRequest) {
     const subdomain = searchParams.get('subdomain');
     const email = searchParams.get('email');
     const phone = searchParams.get('phone');
+    const excludeSubdomain = searchParams.get('excludeSubdomain');
 
     if (subdomain) {
-      // Check subdomain availability
       const existingSubdomain = await prisma.subdomain.findUnique({
-        where: { subdomain }
+        where: { subdomain },
       });
 
       if (existingSubdomain) {
         return NextResponse.json(
-          { error: 'हे सबडोमेन आधीच वापरात आहे. कृपया दुसरे नाव वापरा' },
+          {
+            exists: true,
+            available: false,
+            maskedEmail: maskEmail(existingSubdomain.email),
+            error: 'हे सबडोमेन आधीच वापरात आहे. आपण अपडेट करू शकता.',
+          },
           { status: 409 }
         );
       }
 
-      return NextResponse.json({ available: true, message: 'सबडोमेन उपलब्ध आहे' });
+      return NextResponse.json({ available: true, exists: false, message: 'सबडोमेन उपलब्ध आहे' });
     }
 
     if (email) {
-      // Check email availability
       const existingEmail = await prisma.subdomain.findFirst({
-        where: { email }
+        where: {
+          email,
+          ...(excludeSubdomain ? { NOT: { subdomain: excludeSubdomain } } : {}),
+        },
       });
 
       if (existingEmail) {
@@ -43,12 +49,13 @@ export async function GET(request: NextRequest) {
     }
 
     if (phone) {
-      // Clean phone number
       const cleanPhone = phone.replace(/\D/g, '');
-      
-      // Check phone availability
+
       const existingPhone = await prisma.subdomain.findFirst({
-        where: { phone: cleanPhone }
+        where: {
+          phone: cleanPhone,
+          ...(excludeSubdomain ? { NOT: { subdomain: excludeSubdomain } } : {}),
+        },
       });
 
       if (existingPhone) {
@@ -65,12 +72,8 @@ export async function GET(request: NextRequest) {
       { error: 'कृपया सबडोमेन, ईमेल किंवा फोन नंबर प्रदान करा' },
       { status: 400 }
     );
-
   } catch (error) {
     console.error('Validation error:', error);
-    return NextResponse.json(
-      { error: 'आंतरिक सर्व्हर त्रुटी' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'आंतरिक सर्व्हर त्रुटी' }, { status: 500 });
   }
 }

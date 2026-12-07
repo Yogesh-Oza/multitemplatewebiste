@@ -785,6 +785,14 @@ model Subdomain {
   /// When set by super admin, public village site shows a blocked page
   adminBlockedAt   DateTime?
   adminBlockReason String?
+  /// When true, public subdomain update flow skips email OTP verification
+  otpBypassEnabled Boolean  @default(false)
+  /// Hashed OTP for subdomain update verification
+  updateOtpHash    String?
+  updateOtpExpiresAt DateTime?
+  /// Hashed short-lived token issued after successful OTP (or used with bypass)
+  updateTokenHash  String?
+  updateTokenExpiresAt DateTime?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

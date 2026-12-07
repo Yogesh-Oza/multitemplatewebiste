@@ -12,7 +12,7 @@ interface Option {
 interface InfiniteSelectProps {
   options: Option[];
   value: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, option?: Option) => void;
   placeholder: string;
   loading: boolean;
   hasMore: boolean;
@@ -67,9 +67,10 @@ export function InfiniteSelect({
     onSearchChange(term);
   };
 
-  // Handle option selection
+  // Handle option selection — pass full option so callers can use name/nameMarathi
+  // even if the parent list is cleared by a concurrent search refetch.
   const handleOptionClick = (option: Option) => {
-    onChange(option.id);
+    onChange(option.id, option);
     setIsOpen(false);
   };
 

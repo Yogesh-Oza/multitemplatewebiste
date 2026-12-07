@@ -17,6 +17,14 @@ interface PasswordResetEmailData {
   subdomain?: string;
 }
 
+interface RegistrationOtpEmailData {
+  to: string;
+  subdomain: string;
+  villageName: string;
+  contactPerson: string;
+  otp: string;
+}
+
 // Validate email configuration
 function validateEmailConfig(): { isValid: boolean; error?: string; configType?: string } {
   const hasBrevo = !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
@@ -195,6 +203,96 @@ export async function sendSubdomainEmail(data: SubdomainEmailData) {
     // Don't throw error, just log it so registration doesn't fail
     return { success: false, error: errorMessage };
   }
+}
+
+export async function sendRegistrationOtpEmail(data: RegistrationOtpEmailData) {
+  try {
+    console.log('📧 Attempting to send registration OTP email:', {
+      to: data.to,
+      subdomain: data.subdomain,
+      timestamp: new Date().toISOString(),
+    });
+
+    const configCheck = validateEmailConfig();
+    if (!configCheck.isValid) {
+      const errorMsg = configCheck.error || 'Email service not configured';
+      console.error('❌ Email configuration validation failed:', errorMsg);
+      return { success: false, error: errorMsg };
+    }
+
+    const transporter = createTransporter();
+    try {
+      await transporter.verify();
+    } catch (verifyError: any) {
+      return {
+        success: false,
+        error: `SMTP connection failed: ${verifyError?.message || 'Unknown error'}`,
+      };
+    }
+
+    const emailContent = `
+प्रिय ${data.contactPerson || 'वापरकर्ता'},
+
+आपण ${data.subdomain}.mahagp.in डोमेन अपडेट करण्यासाठी OTP मागितला आहे.
+
+गाव: ${data.villageName}
+OTP: ${data.otp}
+
+हा OTP 1 दिवसासाठी वैध आहे.
+जर आपण ही विनंती केली नसेल, तर कृपया या ईमेलकडे दुर्लक्ष करा.
+
+Best regards,
+MahaGP Team
+    `;
+
+    const htmlContent = generateRegistrationOtpEmailHTML(data);
+    const fromEmail = process.env.SMTP_FROM_EMAIL || process.env.GMAIL_USER || 'admin@mahagp.in';
+
+    const result = await transporter.sendMail({
+      from: fromEmail,
+      to: data.to,
+      subject: `डोमेन अपडेट OTP - ${data.subdomain}.mahagp.in`,
+      text: emailContent,
+      html: htmlContent,
+    });
+
+    return { success: true, messageId: result.messageId };
+  } catch (error: any) {
+    console.error('❌ Registration OTP email failed:', error?.message || error);
+    return { success: false, error: error?.message || 'Email sending failed' };
+  }
+}
+
+function generateRegistrationOtpEmailHTML(data: RegistrationOtpEmailData): string {
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%); padding: 28px; border-radius: 10px 10px 0 0; text-align: center;">
+        <h1 style="color: white; margin: 0; font-size: 24px;">डोमेन अपडेट OTP</h1>
+        <p style="color: #e0f2fe; margin: 10px 0 0 0;">${data.subdomain}.mahagp.in</p>
+      </div>
+      <div style="background: white; padding: 28px; border-radius: 0 0 10px 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.08);">
+        <p style="font-size: 16px; color: #374151;">प्रिय ${data.contactPerson || 'वापरकर्ता'},</p>
+        <p style="font-size: 15px; color: #374151;">
+          आपण <strong>${data.villageName}</strong> गावाची वेबसाइट (<code>${data.subdomain}.mahagp.in</code>) अपडेट करण्यासाठी OTP मागितला आहे.
+        </p>
+        <div style="text-align: center; margin: 28px 0;">
+          <div style="display: inline-block; background: #f0f9ff; border: 2px dashed #0284c7; padding: 16px 28px; border-radius: 10px;">
+            <p style="margin: 0 0 6px 0; font-size: 13px; color: #0369a1;">आपला OTP</p>
+            <p style="margin: 0; font-size: 32px; letter-spacing: 8px; font-weight: bold; color: #0c4a6e;">${data.otp}</p>
+          </div>
+        </div>
+        <div style="background: #fef3c7; padding: 16px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+          <p style="margin: 0; font-size: 14px; color: #92400e;">
+            हा OTP <strong>1 दिवसासाठी</strong> वैध आहे. कोणालाही शेअर करू नका.
+          </p>
+        </div>
+        <p style="color: #6b7280; font-size: 13px; margin-top: 24px; text-align: center;">
+          जर आपण ही विनंती केली नसेल, तर या ईमेलकडे दुर्लक्ष करा.<br/>
+          <strong>MahaGP Team</strong>
+        </p>
+      </div>
+    </div>
+  `;
 }
 
 export async function sendPasswordResetEmail(data: PasswordResetEmailData) {

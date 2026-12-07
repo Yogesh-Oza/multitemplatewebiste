@@ -9,7 +9,7 @@ import {
   getOrCreatePlatformSettings,
 } from '@/lib/subscription';
 
-const ACTIONS = ['paid', 'trial', 'block', 'unblock'] as const;
+const ACTIONS = ['paid', 'trial', 'block', 'unblock', 'bypass-otp', 'clear-otp-bypass'] as const;
 type BulkAction = (typeof ACTIONS)[number];
 
 export async function POST(request: NextRequest) {
@@ -63,6 +63,14 @@ export async function POST(request: NextRequest) {
         adminBlockReason:
           reason ||
           'ही वेबसाइट सुपर अॅडमिनने ब्लॉक केली आहे. कृपया सब्स्क्रिप्शन / सपोर्टसाठी संपर्क साधा.',
+      };
+    } else if (action === 'bypass-otp') {
+      data = {
+        otpBypassEnabled: true,
+      };
+    } else if (action === 'clear-otp-bypass') {
+      data = {
+        otpBypassEnabled: false,
       };
     } else {
       data = {

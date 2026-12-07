@@ -1,16 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { signIn } from 'next-auth/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { CheckCircle, Globe, Mail, User, MapPin } from 'lucide-react';
+import {
+  CheckCircle,
+  Globe,
+  Mail,
+  User,
+  MapPin,
+  Lock,
+  Camera,
+  X,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useVillageData } from '@/hooks/useVillageData';
 import { InfiniteSelect } from '@/components/ui/infinite-select';
+
+const DEFAULT_ADMIN_PASSWORD = 'admin123';
+
+type WizardStep = 'location' | 'villageNames' | 'contact' | 'password' | 'success';
 
 interface SubdomainFormData {
   subdomain: string;
@@ -27,9 +43,49 @@ interface SubdomainFormData {
   subDistrictName: string;
   villageId: string;
   villageNameLocal: string;
+  password: string;
 }
 
+const STEP_LABELS: Record<Exclude<WizardStep, 'success'>, string> = {
+  location: 'स्थान व सबडोमेन',
+  villageNames: 'गावाचे नाव',
+  contact: 'संपर्क माहिती',
+  password: 'पासवर्ड',
+};
+
 export default function SubdomainRegisterPage() {
+  const router = useRouter();
+  const [step, setStep] = useState<WizardStep>('location');
+  const [mode, setMode] = useState<'create' | 'update'>('create');
+  const [updateToken, setUpdateToken] = useState('');
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [existsOnStep1, setExistsOnStep1] = useState(false);
+  const [otpRequired, setOtpRequired] = useState(false);
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCheckingStep, setIsCheckingStep] = useState(false);
+  const [isOpeningAccount, setIsOpeningAccount] = useState(false);
+  const [showPassword, setShowPassword] = useState(true);
+  const [submissionData, setSubmissionData] = useState<{
+    subdomain?: string;
+    adminUrl?: string;
+    credentials?: { username: string; password: string };
+    emailSent?: boolean;
+    message?: string;
+  } | null>(null);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState<Record<string, boolean>>({});
+  const [villageSearchTerm, setVillageSearchTerm] = useState('');
+  const [subDistrictSearchTerm, setSubDistrictSearchTerm] = useState('');
+  const [districtSearchTerm, setDistrictSearchTerm] = useState('');
+  const [selectedVillageOption, setSelectedVillageOption] = useState<{
+    name: string;
+    nameMarathi: string;
+  } | null>(null);
+
   const [formData, setFormData] = useState<SubdomainFormData>({
     subdomain: '',
     villageName: '',
@@ -44,33 +100,28 @@ export default function SubdomainRegisterPage() {
     subDistrictId: '',
     subDistrictName: '',
     villageId: '',
-    villageNameLocal: ''
+    villageNameLocal: '',
+    password: DEFAULT_ADMIN_PASSWORD,
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submissionData, setSubmissionData] = useState<any>(null);
-  const [validationErrors, setValidationErrors] = useState<{[key: string]: string}>({});
-  const [isCheckingAvailability, setIsCheckingAvailability] = useState<{[key: string]: boolean}>({});
-  const [villageSearchTerm, setVillageSearchTerm] = useState('');
-  const [subDistrictSearchTerm, setSubDistrictSearchTerm] = useState('');
-  const [districtSearchTerm, setDistrictSearchTerm] = useState('');
 
-  // Use the village data hook
   const {
     districts,
     subDistricts,
     villages,
     loading: villageLoading,
-    error: villageError,
     pagination,
     fetchDistricts,
     fetchSubDistricts,
     fetchVillages,
     clearDistricts,
     clearSubDistricts,
-    clearVillages
+    clearVillages,
   } = useVillageData();
 
+  const progressSteps = useMemo(
+    () => (['location', 'villageNames', 'contact', 'password'] as const),
+    []
+  );
 
   const validateSubdomain = (subdomain: string) => {
     const regex = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
@@ -90,88 +141,98 @@ export default function SubdomainRegisterPage() {
   };
 
   const validateDomain = (subdomain: string) => {
-    const reservedWords = ['www', 'admin', 'api', 'mail', 'ftp', 'blog', 'shop', 'app', 'test', 'dev', 'staging', 'production'];
-    const invalidPatterns = /^(www|admin|api|mail|ftp|blog|shop|app|test|dev|staging|production)/;
-    
+    const reservedWords = [
+      'www',
+      'admin',
+      'api',
+      'mail',
+      'ftp',
+      'blog',
+      'shop',
+      'app',
+      'test',
+      'dev',
+      'staging',
+      'production',
+    ];
     if (reservedWords.includes(subdomain.toLowerCase())) {
       return { valid: false, message: 'हे सबडोमेन आरक्षित आहे आणि वापरले जाऊ शकत नाही' };
     }
-    
-    if (invalidPatterns.test(subdomain.toLowerCase())) {
-      return { valid: false, message: 'सबडोमेन आरक्षित शब्दांनी सुरू होऊ शकत नाही' };
-    }
-    
     if (!validateSubdomain(subdomain)) {
-      return { valid: false, message: 'अवैध सबडोमेन स्वरूप. फक्त लोअरकेस अक्षरे, संख्या आणि हायफन वापरा (3-20 अक्षरे)' };
+      return {
+        valid: false,
+        message: 'अवैध सबडोमेन स्वरूप. फक्त लोअरकेस अक्षरे, संख्या आणि हायफन वापरा (3-20 अक्षरे)',
+      };
     }
-    
     return { valid: true, message: '' };
   };
 
-  // Real-time availability checking
   const checkAvailability = async (field: string, value: string) => {
     if (!value || value.length < 3) return;
-    
-    setIsCheckingAvailability(prev => ({ ...prev, [field]: true }));
-    
+    if (field === 'subdomain') return; // handled via check API / exists CTA
+
+    setIsCheckingAvailability((prev) => ({ ...prev, [field]: true }));
     try {
-      const response = await fetch(`/api/validate-subdomain?${field}=${encodeURIComponent(value)}`);
+      const exclude =
+        mode === 'update' && formData.subdomain
+          ? `&excludeSubdomain=${encodeURIComponent(formData.subdomain)}`
+          : '';
+      const response = await fetch(
+        `/api/validate-subdomain?${field}=${encodeURIComponent(value)}${exclude}`
+      );
       const result = await response.json();
-      
       if (!response.ok) {
-        setValidationErrors(prev => ({ ...prev, [field]: result.error }));
+        setValidationErrors((prev) => ({ ...prev, [field]: result.error }));
       } else {
-        setValidationErrors(prev => ({ ...prev, [field]: '' }));
+        setValidationErrors((prev) => ({ ...prev, [field]: '' }));
       }
-    } catch (error) {
+    } catch {
+      // ignore network blips during typing
     } finally {
-      setIsCheckingAvailability(prev => ({ ...prev, [field]: false }));
+      setIsCheckingAvailability((prev) => ({ ...prev, [field]: false }));
     }
   };
 
   const handleFieldChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    
-    // Clear previous error for this field
-    setValidationErrors(prev => ({ ...prev, [field]: '' }));
-    
-    // Real-time validation
-    let error = '';
-    
-    switch (field) {
-      case 'subdomain':
-        if (value) {
-          const domainValidation = validateDomain(value);
-          if (!domainValidation.valid) {
-            error = domainValidation.message;
-          } else {
-            // Check availability after a short delay
-            setTimeout(() => checkAvailability('subdomain', value), 500);
-          }
-        }
-        break;
-      case 'email':
-        if (value && !validateEmail(value)) {
-          error = 'कृपया वैध ईमेल पत्ता प्रविष्ट करा';
-        } else if (value && validateEmail(value)) {
-          setTimeout(() => checkAvailability('email', value), 500);
-        }
-        break;
-      case 'phone':
-        if (value && !validatePhone(value)) {
-          error = 'कृपया वैध भारतीय मोबाइल नंबर प्रविष्ट करा (6-9 ने सुरू होणारे 10 अंक)';
-        } else if (value && validatePhone(value)) {
-          setTimeout(() => checkAvailability('phone', value), 500);
-        }
-        break;
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setValidationErrors((prev) => ({ ...prev, [field]: '' }));
+
+    if (field === 'subdomain') {
+      setExistsOnStep1(false);
+      setOtpRequired(false);
+      setUpdateToken('');
+      setMode('create');
+      const domainValidation = validateDomain(value);
+      if (value && !domainValidation.valid) {
+        setValidationErrors((prev) => ({ ...prev, subdomain: domainValidation.message }));
+      }
+      return;
     }
-    
-    if (error) {
-      setValidationErrors(prev => ({ ...prev, [field]: error }));
+
+    if (field === 'email') {
+      if (value && !validateEmail(value)) {
+        setValidationErrors((prev) => ({
+          ...prev,
+          email: 'कृपया वैध ईमेल पत्ता प्रविष्ट करा',
+        }));
+      } else if (value && validateEmail(value)) {
+        setTimeout(() => checkAvailability('email', value), 500);
+      }
+      return;
+    }
+
+    if (field === 'phone') {
+      if (value && !validatePhone(value)) {
+        setValidationErrors((prev) => ({
+          ...prev,
+          phone: 'कृपया वैध भारतीय मोबाइल नंबर प्रविष्ट करा (6-9 ने सुरू होणारे 10 अंक)',
+        }));
+      } else if (value && validatePhone(value)) {
+        setTimeout(() => checkAvailability('phone', value), 500);
+      }
     }
   };
 
-  // Handle infinite scroll for districts
   const handleDistrictLoadMore = () => {
     if (pagination.districts?.hasMore && !villageLoading.districts) {
       const nextPage = (pagination.districts?.page || 1) + 1;
@@ -179,7 +240,6 @@ export default function SubdomainRegisterPage() {
     }
   };
 
-  // Handle infinite scroll for sub-districts
   const handleSubDistrictLoadMore = () => {
     if (pagination.subDistricts?.hasMore && !villageLoading.subDistricts) {
       const nextPage = (pagination.subDistricts?.page || 1) + 1;
@@ -187,7 +247,6 @@ export default function SubdomainRegisterPage() {
     }
   };
 
-  // Handle infinite scroll for villages
   const handleVillageLoadMore = () => {
     if (pagination.villages?.hasMore && !villageLoading.villages) {
       const nextPage = (pagination.villages?.page || 1) + 1;
@@ -195,413 +254,855 @@ export default function SubdomainRegisterPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Validate subdomain
+  const applyPrefill = (prefill: Partial<SubdomainFormData>) => {
+    setFormData((prev) => ({
+      ...prev,
+      villageName: prefill.villageName || prev.villageName,
+      villageNameEn: prefill.villageNameEn || prev.villageNameEn,
+      contactPerson: prefill.contactPerson || prev.contactPerson,
+      email: prefill.email || prev.email,
+      phone: prefill.phone || prev.phone,
+      address: prefill.address || prev.address,
+      description: prefill.description || prev.description,
+      // Keep step-1 location selections as user chose them; only fill names/contact from DB
+    }));
+  };
+
+  const applyVillageNames = (village: { name?: string; nameMarathi?: string } | null | undefined) => {
+    if (!village) return;
+    const english = (village.name || '').trim();
+    const marathi = (village.nameMarathi || '').trim();
+    // Prefer Devanagari Marathi name; never copy English into the Marathi field when Marathi exists
+    const hasDevanagari = /[\u0900-\u097F]/.test(marathi);
+    setFormData((prev) => ({
+      ...prev,
+      villageName: hasDevanagari ? marathi : marathi || english,
+      villageNameEn: english || prev.villageNameEn,
+      villageNameLocal: hasDevanagari ? marathi : marathi || english,
+    }));
+  };
+
+  const autofillVillageNamesFromSelection = () => {
+    if (selectedVillageOption) {
+      applyVillageNames(selectedVillageOption);
+      return;
+    }
+    const selectedVillage = villages.find((v) => v.id === formData.villageId);
+    applyVillageNames(selectedVillage);
+  };
+
+  const sendOtp = async () => {
+    setOtpSending(true);
+    try {
+      const res = await fetch('/api/subdomain/register/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subdomain: formData.subdomain }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'OTP पाठवता आला नाही');
+        return false;
+      }
+      if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
+      toast.success('OTP नोंदणीकृत ईमेलवर पाठवला आहे (1 दिवस वैध)');
+      return true;
+    } catch {
+      toast.error('नेटवर्क त्रुटी');
+      return false;
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    if (!otp.trim()) {
+      toast.error('कृपया OTP प्रविष्ट करा');
+      return;
+    }
+    setOtpVerifying(true);
+    try {
+      const res = await fetch('/api/subdomain/register/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subdomain: formData.subdomain, otp: otp.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'OTP पडताळणी अयशस्वी');
+        return;
+      }
+      setUpdateToken(data.updateToken || '');
+      setShowOtpModal(false);
+      setOtp('');
+      autofillVillageNamesFromSelection();
+      setStep('villageNames');
+      toast.success('OTP यशस्वी!');
+    } catch {
+      toast.error('नेटवर्क त्रुटी');
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
+  const startUpdateFlow = async () => {
+    setIsCheckingStep(true);
+    try {
+      const res = await fetch('/api/subdomain/register/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subdomain: formData.subdomain }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'तपासणी अयशस्वी');
+        return;
+      }
+
+      setMode('update');
+      if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
+      if (data.prefill) applyPrefill(data.prefill);
+
+      if (data.otpRequired) {
+        setOtpRequired(true);
+        setShowOtpModal(true);
+        await sendOtp();
+        return;
+      }
+
+      // Bypass OTP
+      setOtpRequired(false);
+      setUpdateToken(data.updateToken || '');
+      autofillVillageNamesFromSelection();
+      setStep('villageNames');
+      toast.success('OTP बायपास सक्रिय — पुढे जा');
+    } catch {
+      toast.error('नेटवर्क त्रुटी');
+    } finally {
+      setIsCheckingStep(false);
+    }
+  };
+
+  const continueAsNew = async () => {
     const domainValidation = validateDomain(formData.subdomain);
     if (!domainValidation.valid) {
       toast.error(domainValidation.message);
       return;
     }
+    if (!formData.districtId || !formData.subDistrictId || !formData.villageId) {
+      toast.error('कृपया जिल्हा, तालुका आणि गाव निवडा');
+      return;
+    }
 
-    // Validate email
+    setIsCheckingStep(true);
+    try {
+      const res = await fetch('/api/subdomain/register/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subdomain: formData.subdomain }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || 'तपासणी अयशस्वी');
+        return;
+      }
+
+      if (data.exists) {
+        setExistsOnStep1(true);
+        setMaskedEmail(data.maskedEmail || '');
+        toast.error('हे सबडोमेन आधीच नोंदणीकृत आहे. अपडेट करा किंवा दुसरे नाव वापरा.');
+        return;
+      }
+
+      setMode('create');
+      setExistsOnStep1(false);
+      setUpdateToken('');
+      autofillVillageNamesFromSelection();
+      setStep('villageNames');
+    } catch {
+      toast.error('नेटवर्क त्रुटी');
+    } finally {
+      setIsCheckingStep(false);
+    }
+  };
+
+  // Live check when subdomain typed long enough
+  useEffect(() => {
+    if (step !== 'location') return;
+    if (!formData.subdomain || formData.subdomain.length < 3) {
+      setExistsOnStep1(false);
+      return;
+    }
+    if (!validateDomain(formData.subdomain).valid) return;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/subdomain/register/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subdomain: formData.subdomain }),
+        });
+        const data = await res.json();
+        if (res.ok && data.exists) {
+          setExistsOnStep1(true);
+          setMaskedEmail(data.maskedEmail || '');
+        } else {
+          setExistsOnStep1(false);
+        }
+      } catch {
+        // ignore
+      }
+    }, 450);
+
+    return () => clearTimeout(timer);
+  }, [formData.subdomain, step]);
+
+  const goNextFromVillageNames = () => {
+    if (!formData.villageName.trim() || !formData.villageNameEn.trim()) {
+      toast.error('कृपया गावाचे मराठी आणि इंग्रजी नाव भरा');
+      return;
+    }
+    setStep('contact');
+  };
+
+  const goNextFromContact = () => {
+    if (!formData.contactPerson.trim()) {
+      toast.error('कृपया पूर्ण नाव भरा');
+      return;
+    }
     if (!validateEmail(formData.email)) {
       toast.error('कृपया वैध ईमेल पत्ता प्रविष्ट करा');
       return;
     }
-
-    // Validate phone
     if (!validatePhone(formData.phone)) {
-      toast.error('कृपया वैध भारतीय मोबाइल नंबर प्रविष्ट करा (6-9 ने सुरू होणारे 10 अंक)');
+      toast.error('कृपया वैध फोन नंबर प्रविष्ट करा');
       return;
     }
-
-    // Validate required fields
-    if (!formData.villageName.trim() || !formData.villageNameEn.trim() || !formData.contactPerson.trim() || !formData.districtId || !formData.subDistrictId || !formData.villageId) {
-      toast.error('कृपया सर्व आवश्यक फील्ड भरा');
-      return;
-    }
-
-    // Check for any validation errors
-    if (Object.keys(validationErrors).some(key => validationErrors[key])) {
+    if (validationErrors.email || validationErrors.phone) {
       toast.error('कृपया सर्व त्रुटी दुरुस्त करा');
+      return;
+    }
+    setStep('password');
+  };
+
+  const submitRegistration = async () => {
+    if (!formData.password || formData.password.length < 6) {
+      toast.error('पासवर्ड किमान 6 अक्षरे असावा');
+      return;
+    }
+    if (mode === 'update' && !updateToken) {
+      toast.error('अपडेट अधिकृत नाही. कृपया OTP पुन्हा पडताळा');
+      setStep('location');
       return;
     }
 
     setIsSubmitting(true);
-    
     try {
       const response = await fetch('/api/subdomain/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          mode,
+          updateToken: mode === 'update' ? updateToken : undefined,
+        }),
       });
-
       const result = await response.json();
-
-      if (response.ok) {
-        setSubmissionData(result);
-        setIsSubmitted(true);
-        if (result.emailSent) {
-          toast.success('सबडोमेन नोंदणी यशस्वी! लॉगिन तपशीलांसाठी आपला ईमेल तपासा.');
-        } else {
-          toast.success('सबडोमेन नोंदणी यशस्वी! कृपया खाली आपले लॉगिन क्रेडेन्शियल्स नोंदवा.');
-        }
-      } else {
+      if (!response.ok) {
         toast.error(result.error || 'नोंदणी अयशस्वी');
+        return;
       }
-    } catch (error) {
+
+      setSubmissionData(result);
+      setStep('success');
+      toast.success(result.message || 'यशस्वी!');
+    } catch {
       toast.error('नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (isSubmitted) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="p-8 text-center">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle className="h-8 w-8 text-green-600" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">नोंदणी यशस्वी!</h2>
-            <p className="text-gray-600 mb-4">
-              आपला सबडोमेन <strong>{formData.subdomain}.mahagp.in</strong> तयार झाला आहे.
-            </p>
-            
-            {submissionData?.emailSent ? (
-              <p className="text-sm text-gray-500">
-                लॉगिन क्रेडेन्शियल्स आणि सेटअप सूचनांसाठी आपला ईमेल तपासा.
-              </p>
-            ) : (
-              <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <p className="text-sm text-yellow-800 mb-3">
-                  ईमेल पाठविण्यात समस्या आली. कृपया खालील लॉगिन तपशील नोंदवा:
-                </p>
-                <div className="text-left space-y-2">
-                  <div>
-                    <span className="font-semibold text-gray-700">व्यवस्थापक URL:</span>
-                    <br />
-                    <code className="text-blue-600">{submissionData?.adminUrl}</code>
-                  </div>
-                  <div>
-                    <span className="font-semibold text-gray-700">वापरकर्ता नाव:</span>
-                    <br />
-                    <code className="bg-gray-100 px-2 py-1 rounded">{submissionData?.credentials?.username}</code>
-                  </div>
-                  <div>
-                    <span className="font-semibold text-gray-700">पासवर्ड:</span>
-                    <br />
-                    <code className="bg-gray-100 px-2 py-1 rounded">{submissionData?.credentials?.password}</code>
-                  </div>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const stepIndex = progressSteps.indexOf(
+    step === 'success' ? 'password' : (step as (typeof progressSteps)[number])
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-sky-50 via-white to-emerald-50 py-10 px-4">
       <div className="max-w-2xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
+          <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-3">
             आपल्या गावाची वेबसाइट तयार करा
           </h1>
-          <p className="text-xl text-gray-600">
+          <p className="text-lg text-slate-600">
             आपला स्वतःचा सबडोमेन मिळवा आणि आपली ग्रामपंचायत वेबसाइट तयार करण्यास सुरुवात करा
           </p>
         </div>
 
+        {step !== 'success' && (
+          <div className="mb-6 flex items-center justify-between gap-2">
+            {progressSteps.map((s, i) => (
+              <div key={s} className="flex-1 text-center">
+                <div
+                  className={`mx-auto mb-1 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${
+                    i <= stepIndex
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-slate-200 text-slate-500'
+                  }`}
+                >
+                  {i + 1}
+                </div>
+                <p className="text-[11px] md:text-xs text-slate-600">{STEP_LABELS[s]}</p>
+              </div>
+            ))}
+          </div>
+        )}
 
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Globe className="h-6 w-6 text-blue-600" />
+              <Globe className="h-6 w-6 text-sky-600" />
               सबडोमेन नोंदणी
             </CardTitle>
             <CardDescription>
-              आपल्या वेबसाइटसाठी सुरुवात करण्यासाठी आपल्या गावाची माहिती भरा
+              {step === 'location' && 'जिल्हा, तालुका, गाव आणि सबडोमेन निवडा'}
+              {step === 'villageNames' && 'गावाचे मराठी व इंग्रजी नाव तपासा / संपादित करा'}
+              {step === 'contact' && 'संपर्क माहिती भरा किंवा अपडेट करा'}
+              {step === 'password' && 'पासवर्ड सेट करा (डीफॉल्ट: admin123)'}
+              {step === 'success' && 'नोंदणी पूर्ण'}
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Subdomain Input */}
-              <div className="space-y-2">
-                <Label htmlFor="subdomain">सबडोमेन नाव</Label>
-                <div className="flex items-center space-x-2">
-                  <Input
-                    id="subdomain"
-                    value={formData.subdomain}
-                    onChange={(e) => handleFieldChange('subdomain', e.target.value.toLowerCase())}
-                    placeholder="आपल्या-गावाचे-नाव"
-                    className={`flex-1 ${validationErrors.subdomain ? 'border-red-500' : ''}`}
-                    required
+          <CardContent className="space-y-6">
+            {step === 'location' && (
+              <>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    जिल्हा निवडा / Select District
+                  </Label>
+                  <InfiniteSelect
+                    options={districts.map((d) => ({
+                      id: d.id,
+                      name: d.name,
+                      nameMarathi: d.nameMarathi,
+                    }))}
+                    value={formData.districtId}
+                    onChange={(value, option) => {
+                      const selectedDistrict =
+                        option || districts.find((d) => d.id === value);
+                      setSelectedVillageOption(null);
+                      setFormData({
+                        ...formData,
+                        districtId: value,
+                        districtName: selectedDistrict?.name || '',
+                        subDistrictId: '',
+                        subDistrictName: '',
+                        villageId: '',
+                        villageNameLocal: '',
+                        villageName: '',
+                        villageNameEn: '',
+                      });
+                      clearSubDistricts();
+                      clearVillages();
+                      if (value) fetchSubDistricts(value);
+                    }}
+                    placeholder="जिल्हा निवडा / Select District"
+                    loading={villageLoading.districts}
+                    hasMore={pagination.districts?.hasMore || false}
+                    onLoadMore={handleDistrictLoadMore}
+                    searchTerm={districtSearchTerm}
+                    onSearchChange={(term) => {
+                      setDistrictSearchTerm(term);
+                      clearDistricts();
+                      fetchDistricts(1, false, term);
+                    }}
+                    disabled={false}
                   />
-                  <Badge variant="outline" className="whitespace-nowrap">
-                    .mahagp.in
-                  </Badge>
                 </div>
-                <p className={`text-sm ${validationErrors.subdomain ? 'text-red-500' : 'text-gray-500'}`}>
-                  {validationErrors.subdomain || 'फक्त लोअरकेस अक्षरे, संख्या आणि हायफन परवानगी (3-20 अक्षरे)'}
-                </p>
-                {isCheckingAvailability.subdomain && (
-                  <p className="text-sm text-blue-500">तपासत आहे...</p>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    तालुका निवडा / Select Sub-District
+                  </Label>
+                  <InfiniteSelect
+                    options={subDistricts.map((sd) => ({
+                      id: sd.id,
+                      name: sd.name,
+                      nameMarathi: sd.nameMarathi,
+                    }))}
+                    value={formData.subDistrictId}
+                    onChange={(value, option) => {
+                      const selectedSubDistrict =
+                        option || subDistricts.find((sd) => sd.id === value);
+                      setSelectedVillageOption(null);
+                      setFormData({
+                        ...formData,
+                        subDistrictId: value,
+                        subDistrictName: selectedSubDistrict?.name || '',
+                        villageId: '',
+                        villageNameLocal: '',
+                        villageName: '',
+                        villageNameEn: '',
+                      });
+                      clearVillages();
+                      if (value) fetchVillages(value, villageSearchTerm);
+                    }}
+                    placeholder="तालुका निवडा / Select Sub-District"
+                    loading={villageLoading.subDistricts}
+                    hasMore={pagination.subDistricts?.hasMore || false}
+                    onLoadMore={handleSubDistrictLoadMore}
+                    searchTerm={subDistrictSearchTerm}
+                    onSearchChange={(term) => {
+                      setSubDistrictSearchTerm(term);
+                      clearSubDistricts();
+                      fetchSubDistricts(formData.districtId, 1, false);
+                    }}
+                    disabled={!formData.districtId}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    गाव निवडा / Select Village
+                  </Label>
+                  <InfiniteSelect
+                    options={villages.map((v) => ({
+                      id: v.id,
+                      name: v.name,
+                      nameMarathi: v.nameMarathi,
+                    }))}
+                    value={formData.villageId}
+                    onChange={(value, option) => {
+                      const selectedVillage =
+                        option || villages.find((v) => v.id === value);
+                      const english = (selectedVillage?.name || '').trim();
+                      const marathi = (selectedVillage?.nameMarathi || '').trim();
+                      const hasDevanagari = /[\u0900-\u097F]/.test(marathi);
+                      setSelectedVillageOption(
+                        selectedVillage
+                          ? {
+                              name: english,
+                              nameMarathi: marathi,
+                            }
+                          : null
+                      );
+                      setFormData({
+                        ...formData,
+                        villageId: value,
+                        villageNameLocal: hasDevanagari ? marathi : marathi || english,
+                        villageName: hasDevanagari ? marathi : marathi || english,
+                        villageNameEn: english,
+                      });
+                    }}
+                    placeholder="गाव निवडा / Select Village"
+                    loading={villageLoading.villages}
+                    hasMore={pagination.villages?.hasMore || false}
+                    onLoadMore={handleVillageLoadMore}
+                    searchTerm={villageSearchTerm}
+                    onSearchChange={(term) => {
+                      setVillageSearchTerm(term);
+                      clearVillages();
+                      fetchVillages(formData.subDistrictId, term, 1, false);
+                    }}
+                    disabled={!formData.subDistrictId}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="subdomain">सबडोमेन नाव</Label>
+                  <div className="flex items-center space-x-2">
+                    <Input
+                      id="subdomain"
+                      value={formData.subdomain}
+                      onChange={(e) =>
+                        handleFieldChange('subdomain', e.target.value.toLowerCase())
+                      }
+                      placeholder="आपल्या-गावाचे-नाव"
+                      className={`flex-1 ${validationErrors.subdomain ? 'border-red-500' : ''}`}
+                    />
+                    <Badge variant="outline" className="whitespace-nowrap">
+                      .mahagp.in
+                    </Badge>
+                  </div>
+                  <p
+                    className={`text-sm ${
+                      validationErrors.subdomain ? 'text-red-500' : 'text-slate-500'
+                    }`}
+                  >
+                    {validationErrors.subdomain ||
+                      'फक्त लोअरकेस अक्षरे, संख्या आणि हायफन परवानगी (3-20 अक्षरे)'}
+                  </p>
+                </div>
+
+                {existsOnStep1 && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
+                    <p className="text-sm text-amber-900">
+                      हे सबडोमेन आधीच नोंदणीकृत आहे
+                      {maskedEmail ? ` (${maskedEmail})` : ''}. आपण माहिती अपडेट करू शकता.
+                    </p>
+                    <Button
+                      type="button"
+                      className="w-full bg-amber-600 hover:bg-amber-700"
+                      disabled={isCheckingStep}
+                      onClick={startUpdateFlow}
+                    >
+                      {isCheckingStep ? 'तपासत आहे...' : 'ही डोमेन अपडेट करा'}
+                    </Button>
+                  </div>
                 )}
-              </div>
 
-              {/* Village Information */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="villageName">गावाचे नाव (मराठी)</Label>
-                  <Input
-                    id="villageName"
-                    value={formData.villageName}
-                    onChange={(e) => setFormData({...formData, villageName: e.target.value})}
-                    placeholder="गावाचे नाव"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="villageNameEn">गावाचे नाव (इंग्रजी)</Label>
-                  <Input
-                    id="villageNameEn"
-                    value={formData.villageNameEn}
-                    onChange={(e) => setFormData({...formData, villageNameEn: e.target.value})}
-                    placeholder="Village Name"
-                    required
-                  />
-                </div>
-              </div>
+                {!existsOnStep1 && (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={
+                      isCheckingStep ||
+                      !validateSubdomain(formData.subdomain) ||
+                      !!validationErrors.subdomain ||
+                      !formData.districtId ||
+                      !formData.subDistrictId ||
+                      !formData.villageId
+                    }
+                    onClick={continueAsNew}
+                  >
+                    {isCheckingStep ? 'तपासत आहे...' : 'पुढे जा'}
+                  </Button>
+                )}
+              </>
+            )}
 
-              {/* Contact Information */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <User className="h-5 w-5" />
-                  संपर्क माहिती
-                </h3>
-                
+            {step === 'villageNames' && (
+              <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="contactPerson">संपर्क व्यक्ती</Label>
+                    <Label htmlFor="villageName">गावाचे नाव (मराठी)</Label>
+                    <Input
+                      id="villageName"
+                      value={formData.villageName}
+                      onChange={(e) =>
+                        setFormData({ ...formData, villageName: e.target.value })
+                      }
+                      placeholder="गावाचे नाव"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="villageNameEn">गावाचे नाव (इंग्रजी)</Label>
+                    <Input
+                      id="villageNameEn"
+                      value={formData.villageNameEn}
+                      onChange={(e) =>
+                        setFormData({ ...formData, villageNameEn: e.target.value })
+                      }
+                      placeholder="Village Name"
+                    />
+                  </div>
+                </div>
+                <p className="text-sm text-slate-500">
+                  गाव निवडीनुसार आपोआप भरले आहे. गरज असल्यास संपादित करा.
+                </p>
+                <div className="flex gap-3">
+                  <Button type="button" variant="outline" onClick={() => setStep('location')}>
+                    मागे
+                  </Button>
+                  <Button type="button" className="flex-1" onClick={goNextFromVillageNames}>
+                    पुढे जा
+                  </Button>
+                </div>
+              </>
+            )}
+
+            {step === 'contact' && (
+              <>
+                <div className="rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-900">
+                  ही संपर्क माहिती नंतर बदलता येते. कृपया योग्य तपशील भरा.
+                </div>
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <User className="h-5 w-5" />
+                    संपर्क माहिती
+                  </h3>
+                  <div className="space-y-2">
+                    <Label htmlFor="contactPerson">पूर्ण नाव</Label>
                     <Input
                       id="contactPerson"
                       value={formData.contactPerson}
-                      onChange={(e) => setFormData({...formData, contactPerson: e.target.value})}
+                      onChange={(e) =>
+                        setFormData({ ...formData, contactPerson: e.target.value })
+                      }
                       placeholder="पूर्ण नाव"
-                      required
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">फोन नंबर</Label>
-                    <Input
-                      id="phone"
-                      type="tel"
-                      value={formData.phone}
-                      onChange={(e) => handleFieldChange('phone', e.target.value)}
-                      placeholder="+91 9876543210"
-                      className={validationErrors.phone ? 'border-red-500' : ''}
-                      required
-                    />
-                    {validationErrors.phone && (
-                      <p className="text-sm text-red-500">{validationErrors.phone}</p>
-                    )}
-                    {isCheckingAvailability.phone && (
-                      <p className="text-sm text-blue-500">तपासत आहे...</p>
-                    )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">फोन नंबर</Label>
+                      <Input
+                        id="phone"
+                        type="tel"
+                        value={formData.phone}
+                        onChange={(e) => handleFieldChange('phone', e.target.value)}
+                        placeholder="+91 9876543210"
+                        className={validationErrors.phone ? 'border-red-500' : ''}
+                      />
+                      {validationErrors.phone && (
+                        <p className="text-sm text-red-500">{validationErrors.phone}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">ईमेल</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => handleFieldChange('email', e.target.value)}
+                        placeholder="village@example.com"
+                        className={validationErrors.email ? 'border-red-500' : ''}
+                      />
+                      {validationErrors.email && (
+                        <p className="text-sm text-red-500">{validationErrors.email}</p>
+                      )}
+                      {isCheckingAvailability.email && (
+                        <p className="text-sm text-sky-500">तपासत आहे...</p>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStep('villageNames')}
+                  >
+                    मागे
+                  </Button>
+                  <Button type="button" className="flex-1" onClick={goNextFromContact}>
+                    पुढे जा
+                  </Button>
+                </div>
+              </>
+            )}
 
+            {step === 'password' && (
+              <>
                 <div className="space-y-2">
-                  <Label htmlFor="email">ईमेल पत्ता</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => handleFieldChange('email', e.target.value)}
-                    placeholder="village@example.com"
-                    className={validationErrors.email ? 'border-red-500' : ''}
-                    required
-                  />
-                  {validationErrors.email && (
-                    <p className="text-sm text-red-500">{validationErrors.email}</p>
-                  )}
-                  {isCheckingAvailability.email && (
-                    <p className="text-sm text-blue-500">तपासत आहे...</p>
-                  )}
+                  <Label htmlFor="password" className="flex items-center gap-2">
+                    <Lock className="h-4 w-4" />
+                    व्यवस्थापक पासवर्ड
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={formData.password}
+                      onChange={(e) =>
+                        setFormData({ ...formData, password: e.target.value })
+                      }
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="text-sm text-slate-500">
+                    डीफॉल्ट पासवर्ड <code className="bg-slate-100 px-1 rounded">admin123</code>{' '}
+                    आहे. आपण बदलू शकता. पासवर्ड दृश्यमान आहे.
+                  </p>
                 </div>
-              </div>
+                <div className="flex gap-3">
+                  <Button type="button" variant="outline" onClick={() => setStep('contact')}>
+                    मागे
+                  </Button>
+                  <Button
+                    type="button"
+                    className="flex-1"
+                    disabled={isSubmitting}
+                    onClick={submitRegistration}
+                  >
+                    {isSubmitting
+                      ? mode === 'update'
+                        ? 'अपडेट होत आहे...'
+                        : 'तयार होत आहे...'
+                      : mode === 'update'
+                        ? 'डोमेन अपडेट करा'
+                        : 'माझी गावाची वेबसाइट तयार करा'}
+                  </Button>
+                </div>
+              </>
+            )}
 
-              {/* District Selection */}
-              <div className="space-y-2">
-                <Label htmlFor="districtId" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4" />
-                  जिल्हा / District Name
-                </Label>
-                <InfiniteSelect
-                  options={districts.map(d => ({
-                    id: d.id,
-                    name: d.name,
-                    nameMarathi: d.nameMarathi
-                  }))}
-                  value={formData.districtId}
-                  onChange={(value) => {
-                    const selectedDistrict = districts.find(d => d.id === value);
-                    setFormData({
-                      ...formData, 
-                      districtId: value,
-                      districtName: selectedDistrict?.name || '',
-                      subDistrictId: '', // Reset sub-district when district changes
-                      subDistrictName: '',
-                      villageId: '', // Reset village when district changes
-                      villageNameLocal: ''
-                    });
-                    // Clear sub-districts and villages when district changes
-                    clearSubDistricts();
-                    clearVillages();
-                    // Fetch sub-districts for selected district
-                    if (value) {
-                      fetchSubDistricts(value);
+            {step === 'success' && submissionData && (
+              <div className="text-center space-y-4">
+                <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
+                  <CheckCircle className="h-8 w-8 text-emerald-600" />
+                </div>
+                <h2 className="text-2xl font-bold text-slate-900">नोंदणी यशस्वी!</h2>
+                <p className="text-slate-600">
+                  आपला सबडोमेन{' '}
+                  <strong>
+                    {submissionData.subdomain || formData.subdomain}.mahagp.in
+                  </strong>{' '}
+                  तयार / अपडेट झाला आहे.
+                </p>
+
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-left space-y-3">
+                  <p className="text-sm font-medium text-amber-900 flex items-center gap-2">
+                    <Camera className="h-4 w-4" />
+                    कृपया या क्रेडेन्शियल्सचा स्क्रीनशॉट घ्या आणि सुरक्षित ठेवा.
+                  </p>
+                  <div>
+                    <span className="font-semibold text-slate-700">व्यवस्थापक URL:</span>
+                    <br />
+                    <code className="text-sky-700 text-sm break-all">
+                      {submissionData.adminUrl}
+                    </code>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-700">वापरकर्ता नाव:</span>
+                    <br />
+                    <code className="bg-white px-2 py-1 rounded border">
+                      {submissionData.credentials?.username}
+                    </code>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-700">पासवर्ड:</span>
+                    <br />
+                    <code className="bg-white px-2 py-1 rounded border">
+                      {submissionData.credentials?.password}
+                    </code>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={
+                    isOpeningAccount ||
+                    !submissionData.credentials?.username ||
+                    !submissionData.credentials?.password
+                  }
+                  onClick={async () => {
+                    if (!submissionData.credentials) return;
+                    setIsOpeningAccount(true);
+                    try {
+                      const login = await signIn('credentials', {
+                        username: submissionData.credentials.username,
+                        password: submissionData.credentials.password,
+                        redirect: false,
+                      });
+                      if (!login?.ok) {
+                        toast.error('लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.');
+                        setIsOpeningAccount(false);
+                        return;
+                      }
+                      toast.success('आपले खाते उघडत आहे...');
+                      const subdomain =
+                        submissionData.subdomain || formData.subdomain;
+                      const host =
+                        typeof window !== 'undefined' ? window.location.hostname : '';
+                      const isLocal = host === 'localhost' || host === '127.0.0.1';
+                      if (!isLocal && subdomain) {
+                        window.location.href = `https://${subdomain}.mahagp.in/admin`;
+                      } else {
+                        router.push('/admin');
+                      }
+                    } catch {
+                      toast.error('खाते उघडता आले नाही');
+                      setIsOpeningAccount(false);
                     }
                   }}
-                  placeholder="जिल्हा निवडा / Select District"
-                  loading={villageLoading.districts}
-                  hasMore={pagination.districts?.hasMore || false}
-                  onLoadMore={handleDistrictLoadMore}
-                  searchTerm={districtSearchTerm}
-                  onSearchChange={(term) => {
-                    setDistrictSearchTerm(term);
-                    // Reset and fetch with search term
-                    clearDistricts();
-                    fetchDistricts(1, false, term);
-                  }}
-                  disabled={false}
-                />
+                >
+                  {isOpeningAccount ? 'उघडत आहे...' : 'आपले खाते उघडा'}
+                </Button>
               </div>
-
-              {/* Sub-District Selection */}
-              <div className="space-y-2">
-                <Label htmlFor="subDistrictId" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4" />
-                  तालुका / Sub-District Name
-                </Label>
-                <InfiniteSelect
-                  options={subDistricts.map(sd => ({
-                    id: sd.id,
-                    name: sd.name,
-                    nameMarathi: sd.nameMarathi
-                  }))}
-                  value={formData.subDistrictId}
-                  onChange={(value) => {
-                    const selectedSubDistrict = subDistricts.find(sd => sd.id === value);
-                    setFormData({
-                      ...formData, 
-                      subDistrictId: value,
-                      subDistrictName: selectedSubDistrict?.name || '',
-                      villageId: '', // Reset village when sub-district changes
-                      villageNameLocal: ''
-                    });
-                    // Clear villages when sub-district changes
-                    clearVillages();
-                    // Fetch villages for selected sub-district
-                    if (value) {
-                      fetchVillages(value, villageSearchTerm);
-                    }
-                  }}
-                  placeholder="तालुका निवडा / Select Sub-District"
-                  loading={villageLoading.subDistricts}
-                  hasMore={pagination.subDistricts?.hasMore || false}
-                  onLoadMore={handleSubDistrictLoadMore}
-                  searchTerm={subDistrictSearchTerm}
-                  onSearchChange={(term) => {
-                    setSubDistrictSearchTerm(term);
-                    // Reset and fetch with search term
-                    clearSubDistricts();
-                    fetchSubDistricts(formData.districtId, 1, false);
-                  }}
-                  disabled={!formData.districtId}
-                />
-              </div>
-
-              {/* Village Selection */}
-              <div className="space-y-2">
-                <Label htmlFor="villageId" className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4" />
-                  गावाचे नाव / Village Name
-                </Label>
-                <InfiniteSelect
-                  options={villages.map(v => ({
-                    id: v.id,
-                    name: v.name,
-                    nameMarathi: v.nameMarathi
-                  }))}
-                  value={formData.villageId}
-                  onChange={(value) => {
-                    const selectedVillage = villages.find(v => v.id === value);
-                    setFormData({
-                      ...formData, 
-                      villageId: value,
-                      villageNameLocal: selectedVillage?.nameMarathi || ''
-                    });
-                  }}
-                  placeholder="गाव निवडा / Select Village"
-                  loading={villageLoading.villages}
-                  hasMore={pagination.villages?.hasMore || false}
-                  onLoadMore={handleVillageLoadMore}
-                  searchTerm={villageSearchTerm}
-                  onSearchChange={(term) => {
-                    setVillageSearchTerm(term);
-                    // Reset and fetch with search term
-                    clearVillages();
-                    fetchVillages(formData.subDistrictId, term, 1, false);
-                  }}
-                  disabled={!formData.subDistrictId}
-                />
-              </div>
-
-              {/* Submit Button */}
-              <Button 
-                type="submit" 
-                className="w-full" 
-                disabled={isSubmitting || !validateSubdomain(formData.subdomain) || !validateEmail(formData.email) || !validatePhone(formData.phone) || Object.keys(validationErrors).some(key => validationErrors[key]) || Object.values(isCheckingAvailability).some(checking => checking)}
-              >
-                {isSubmitting ? 'सबडोमेन तयार करत आहे...' : 'माझी गावाची वेबसाइट तयार करा'}
-              </Button>
-            </form>
+            )}
           </CardContent>
         </Card>
 
-        {/* Features */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="p-4">
-            <div className="text-center">
-              <Globe className="h-8 w-8 text-blue-600 mx-auto mb-2" />
-              <h3 className="font-semibold">स्वतःचा सबडोमेन</h3>
-              <p className="text-sm text-gray-600">आपल्या गावाला स्वतःचा वेबसाइट URL मिळतो</p>
-            </div>
-          </Card>
-          <Card className="p-4">
-            <div className="text-center">
-              <Mail className="h-8 w-8 text-green-600 mx-auto mb-2" />
-              <h3 className="font-semibold">सोपे व्यवस्थापन</h3>
-              <p className="text-sm text-gray-600">सामग्री अपडेट करण्यासाठी सोपे व्यवस्थापक पॅनेल</p>
-            </div>
-          </Card>
-          <Card className="p-4">
-            <div className="text-center">
-              <User className="h-8 w-8 text-purple-600 mx-auto mb-2" />
-              <h3 className="font-semibold">व्यावसायिक डिझाइन</h3>
-              <p className="text-sm text-gray-600">सुंदर, प्रतिक्रियाशील वेबसाइट टेम्प्लेट</p>
-            </div>
+        {step === 'location' && (
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="p-4">
+              <div className="text-center">
+                <Globe className="h-8 w-8 text-sky-600 mx-auto mb-2" />
+                <h3 className="font-semibold">स्वतःचा सबडोमेन</h3>
+                <p className="text-sm text-slate-600">आपल्या गावाला स्वतःचा वेबसाइट URL मिळतो</p>
+              </div>
+            </Card>
+            <Card className="p-4">
+              <div className="text-center">
+                <Mail className="h-8 w-8 text-emerald-600 mx-auto mb-2" />
+                <h3 className="font-semibold">सोपे व्यवस्थापन</h3>
+                <p className="text-sm text-slate-600">सामग्री अपडेट करण्यासाठी सोपे व्यवस्थापक पॅनेल</p>
+              </div>
+            </Card>
+            <Card className="p-4">
+              <div className="text-center">
+                <User className="h-8 w-8 text-indigo-600 mx-auto mb-2" />
+                <h3 className="font-semibold">व्यावसायिक डिझाइन</h3>
+                <p className="text-sm text-slate-600">सुंदर, प्रतिक्रियाशील वेबसाइट टेम्प्लेट</p>
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      {showOtpModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md relative">
+            <button
+              type="button"
+              className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+              onClick={() => setShowOtpModal(false)}
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <CardHeader>
+              <CardTitle>OTP पडताळणी</CardTitle>
+              <CardDescription>
+                नोंदणीकृत ईमेल{maskedEmail ? ` (${maskedEmail})` : ''} वर OTP पाठवला आहे. OTP 1
+                दिवस वैध आहे.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="otp">OTP प्रविष्ट करा</Label>
+                <Input
+                  id="otp"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-अंकी OTP"
+                  inputMode="numeric"
+                  autoFocus
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button type="button" disabled={otpVerifying || !otp} onClick={verifyOtp}>
+                  {otpVerifying ? 'पडताळत आहे...' : 'OTP पडताळा'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={otpSending}
+                  onClick={sendOtp}
+                >
+                  {otpSending ? 'पाठवत आहे...' : 'OTP पुन्हा पाठवा'}
+                </Button>
+              </div>
+              {otpRequired && (
+                <p className="text-xs text-slate-500 text-center">
+                  ईमेल न मिळाल्यास स्पॅम फोल्डर तपासा किंवा पुन्हा पाठवा.
+                </p>
+              )}
+            </CardContent>
           </Card>
         </div>
-      </div>
+      )}
     </div>
   );
 }

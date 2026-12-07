@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +24,8 @@ import {
   Unlock,
   CreditCard,
   Clock,
+  ShieldOff,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import UserManagementModal from '@/components/admin/user-management-modal';
@@ -98,10 +100,13 @@ interface Subdomain {
   adminUsername: string;
   status: string;
   isActive: boolean;
+  districtName?: string | null;
+  subDistrictName?: string | null;
   trialEndsAt?: string | null;
   subscriptionEndsAt?: string | null;
   adminBlockedAt?: string | null;
   adminBlockReason?: string | null;
+  otpBypassEnabled?: boolean;
   createdAt: string;
 }
 
@@ -124,7 +129,10 @@ export default function SuperAdminPage() {
   const [usersLoaded, setUsersLoaded] = useState(false);
   const [subdomainsLoaded, setSubdomainsLoaded] = useState(false);
   const [userPage, setUserPage] = useState(1);
-  const [subdomainPage, setSubdomainPage] = useState(1);
+  const [subdomainPage, setSubdomainPage] = useState(() => {
+    const page = parseInt(searchParams.get('page') || '1', 10);
+    return Number.isFinite(page) && page > 0 ? page : 1;
+  });
   const [selectedSubdomainIds, setSelectedSubdomainIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   
@@ -132,11 +140,6 @@ export default function SuperAdminPage() {
   const currentUserRole = (session?.user as any)?.role;
   const canDelete = currentUserRole === 'super_admin';
 
-  const setTab = (tab: 'overview' | 'users' | 'subdomains') => {
-    if (tab === 'overview') router.push('/super-admin');
-    else router.push(`/super-admin?tab=${tab}`);
-  };
-  
   // Modal states
   const [userModal, setUserModal] = useState<{
     isOpen: boolean;
@@ -184,18 +187,44 @@ export default function SuperAdminPage() {
     onConfirm: () => {}
   });
   
-  // Search and filter states
+  // Search and filter states (subdomain filters hydrate from URL)
   const [userSearchTerm, setUserSearchTerm] = useState('');
-  const [subdomainSearchTerm, setSubdomainSearchTerm] = useState('');
+  const [subdomainSearchTerm, setSubdomainSearchTerm] = useState(
+    () => searchParams.get('q') || ''
+  );
   const [userRoleFilter, setUserRoleFilter] = useState('all');
-  const [subdomainStatusFilter, setSubdomainStatusFilter] = useState('all');
+  const [subdomainStatusFilter, setSubdomainStatusFilter] = useState(
+    () => searchParams.get('status') || 'all'
+  );
+  const [subscriptionFilter, setSubscriptionFilter] = useState(
+    () => searchParams.get('subscription') || 'all'
+  );
+  const [otpBypassFilter, setOtpBypassFilter] = useState(
+    () => searchParams.get('otpBypass') || 'all'
+  );
   // Additional filters for subdomains (API-driven)
-  const [selectedDistrictId, setSelectedDistrictId] = useState('');
-  const [selectedSubDistrictId, setSelectedSubDistrictId] = useState('');
-  const [selectedVillageId, setSelectedVillageId] = useState('');
+  const [selectedDistrictId, setSelectedDistrictId] = useState(
+    () => searchParams.get('district') || ''
+  );
+  const [selectedSubDistrictId, setSelectedSubDistrictId] = useState(
+    () => searchParams.get('taluka') || ''
+  );
+  const [selectedVillageId, setSelectedVillageId] = useState(
+    () => searchParams.get('village') || ''
+  );
   // Sorting
-  const [subdomainSortKey, setSubdomainSortKey] = useState<'createdAt' | 'villageName' | 'subdomain' | 'status'>('createdAt');
-  const [subdomainSortDir, setSubdomainSortDir] = useState<'asc' | 'desc'>('desc');
+  const [subdomainSortKey, setSubdomainSortKey] = useState<
+    'createdAt' | 'villageName' | 'subdomain' | 'status'
+  >(() => {
+    const sort = searchParams.get('sort');
+    if (sort === 'villageName' || sort === 'subdomain' || sort === 'status' || sort === 'createdAt') {
+      return sort;
+    }
+    return 'createdAt';
+  });
+  const [subdomainSortDir, setSubdomainSortDir] = useState<'asc' | 'desc'>(() =>
+    searchParams.get('dir') === 'asc' ? 'asc' : 'desc'
+  );
   // Village data for filters (same sources as registration page)
   const {
     districts,
@@ -214,6 +243,96 @@ export default function SuperAdminPage() {
   const [districtSearchTerm, setDistrictSearchTerm] = useState('');
   const [subDistrictSearchTerm, setSubDistrictSearchTerm] = useState('');
   const [villageSearchTerm, setVillageSearchTerm] = useState('');
+  const locationFiltersHydratedRef = useRef(false);
+  const skipNextUrlSyncRef = useRef(false);
+
+  const buildSubdomainsHref = useCallback(
+    (overrides?: {
+      q?: string;
+      status?: string;
+      subscription?: string;
+      otpBypass?: string;
+      district?: string;
+      taluka?: string;
+      village?: string;
+      sort?: string;
+      dir?: string;
+      page?: number;
+    }) => {
+      const q = overrides?.q ?? subdomainSearchTerm;
+      const status = overrides?.status ?? subdomainStatusFilter;
+      const subscription = overrides?.subscription ?? subscriptionFilter;
+      const otpBypass = overrides?.otpBypass ?? otpBypassFilter;
+      const district = overrides?.district ?? selectedDistrictId;
+      const taluka = overrides?.taluka ?? selectedSubDistrictId;
+      const village = overrides?.village ?? selectedVillageId;
+      const sort = overrides?.sort ?? subdomainSortKey;
+      const dir = overrides?.dir ?? subdomainSortDir;
+      const page = overrides?.page ?? subdomainPage;
+
+      const params = new URLSearchParams();
+      params.set('tab', 'subdomains');
+      if (q.trim()) params.set('q', q.trim());
+      if (status && status !== 'all') params.set('status', status);
+      if (subscription && subscription !== 'all') params.set('subscription', subscription);
+      if (otpBypass && otpBypass !== 'all') params.set('otpBypass', otpBypass);
+      if (district) params.set('district', district);
+      if (taluka) params.set('taluka', taluka);
+      if (village) params.set('village', village);
+      if (sort && sort !== 'createdAt') params.set('sort', sort);
+      if (dir && dir !== 'desc') params.set('dir', dir);
+      if (page > 1) params.set('page', String(page));
+      return `/super-admin?${params.toString()}`;
+    },
+    [
+      subdomainSearchTerm,
+      subdomainStatusFilter,
+      subscriptionFilter,
+      otpBypassFilter,
+      selectedDistrictId,
+      selectedSubDistrictId,
+      selectedVillageId,
+      subdomainSortKey,
+      subdomainSortDir,
+      subdomainPage,
+    ]
+  );
+
+  const setTab = (tab: 'overview' | 'users' | 'subdomains') => {
+    if (tab === 'overview') router.push('/super-admin');
+    else if (tab === 'users') router.push('/super-admin?tab=users');
+    else router.push(buildSubdomainsHref({ page: subdomainPage }));
+  };
+
+  // Keep subdomain filters in the URL
+  useEffect(() => {
+    if (activeTab !== 'subdomains') return;
+    if (skipNextUrlSyncRef.current) {
+      skipNextUrlSyncRef.current = false;
+      return;
+    }
+    const nextHref = buildSubdomainsHref();
+    const currentHref = `/super-admin${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    if (currentHref !== nextHref) {
+      router.replace(nextHref, { scroll: false });
+    }
+  }, [activeTab, buildSubdomainsHref, router, searchParams]);
+
+  // Restore district → taluka → village option lists from URL ids
+  useEffect(() => {
+    if (activeTab !== 'subdomains' || locationFiltersHydratedRef.current) return;
+    locationFiltersHydratedRef.current = true;
+    const districtId = selectedDistrictId;
+    const talukaId = selectedSubDistrictId;
+    if (!districtId) return;
+    void (async () => {
+      await fetchSubDistricts(districtId);
+      if (talukaId) {
+        await fetchVillages(talukaId);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const handleDistrictLoadMore = async () => {
     const nextPage = (pagination?.districts?.page || 1) + 1;
@@ -367,15 +486,54 @@ export default function SuperAdminPage() {
   const selectedVillageName = villages.find(v => v.id === selectedVillageId)?.name || '';
 
   const filteredSubdomains = subdomains.filter(subdomain => {
-    const matchesSearch = subdomain.villageName.toLowerCase().includes(subdomainSearchTerm.toLowerCase()) ||
-                         subdomain.subdomain.toLowerCase().includes(subdomainSearchTerm.toLowerCase()) ||
-                         subdomain.contactPerson.toLowerCase().includes(subdomainSearchTerm.toLowerCase());
-    const matchesStatus = subdomainStatusFilter === 'all' || subdomain.status === subdomainStatusFilter;
+    const q = subdomainSearchTerm.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      subdomain.villageName.toLowerCase().includes(q) ||
+      subdomain.villageNameEn.toLowerCase().includes(q) ||
+      subdomain.subdomain.toLowerCase().includes(q) ||
+      subdomain.contactPerson.toLowerCase().includes(q) ||
+      subdomain.email.toLowerCase().includes(q) ||
+      (subdomain.phone || '').includes(q) ||
+      (subdomain.districtName || '').toLowerCase().includes(q) ||
+      (subdomain.subDistrictName || '').toLowerCase().includes(q);
+
+    const matchesStatus =
+      subdomainStatusFilter === 'all' || subdomain.status === subdomainStatusFilter;
+
+    const subscriptionStatus = getSubscriptionStatus({
+      trialEndsAt: subdomain.trialEndsAt,
+      subscriptionEndsAt: subdomain.subscriptionEndsAt,
+      adminBlockedAt: subdomain.adminBlockedAt,
+    });
+    const matchesSubscription =
+      subscriptionFilter === 'all' || subscriptionStatus === subscriptionFilter;
+
+    const matchesOtpBypass =
+      otpBypassFilter === 'all' ||
+      (otpBypassFilter === 'enabled' && !!subdomain.otpBypassEnabled) ||
+      (otpBypassFilter === 'disabled' && !subdomain.otpBypassEnabled);
+
     const sAny = subdomain as any;
-    const matchesDistrict = !selectedDistrictName || (sAny.districtName || '') === selectedDistrictName;
-    const matchesSubDistrict = !selectedSubDistrictName || (sAny.subDistrictName || '') === selectedSubDistrictName;
-    const matchesVillage = !selectedVillageName || (sAny.villageNameLocal || '') === selectedVillageName;
-    return matchesSearch && matchesStatus && matchesDistrict && matchesSubDistrict && matchesVillage;
+    const matchesDistrict =
+      !selectedDistrictName || (sAny.districtName || '') === selectedDistrictName;
+    const matchesSubDistrict =
+      !selectedSubDistrictName || (sAny.subDistrictName || '') === selectedSubDistrictName;
+    const matchesVillage =
+      !selectedVillageName ||
+      (sAny.villageNameLocal || '') === selectedVillageName ||
+      subdomain.villageName === selectedVillageName ||
+      subdomain.villageNameEn === selectedVillageName;
+
+    return (
+      matchesSearch &&
+      matchesStatus &&
+      matchesSubscription &&
+      matchesOtpBypass &&
+      matchesDistrict &&
+      matchesSubDistrict &&
+      matchesVillage
+    );
   });
 
   const sortedSubdomains = useMemo(() => {
@@ -401,6 +559,8 @@ export default function SuperAdminPage() {
   }, [
     subdomainSearchTerm,
     subdomainStatusFilter,
+    subscriptionFilter,
+    otpBypassFilter,
     selectedDistrictId,
     selectedSubDistrictId,
     selectedVillageId,
@@ -486,7 +646,7 @@ export default function SuperAdminPage() {
   };
 
   const runBulkSubscriptionAction = async (
-    action: 'paid' | 'trial' | 'block' | 'unblock'
+    action: 'paid' | 'trial' | 'block' | 'unblock' | 'bypass-otp' | 'clear-otp-bypass'
   ) => {
     if (!canDelete) {
       toast.error('Only full super_admin can change subscription status');
@@ -503,6 +663,8 @@ export default function SuperAdminPage() {
       trial: `Reset ${ids.length} site(s) to Trial (locked)?`,
       block: `Block ${ids.length} site(s)? Their public website will show a blocked page.`,
       unblock: `Unblock ${ids.length} site(s)?`,
+      'bypass-otp': `Bypass OTP for ${ids.length} site(s)? Profile/domain updates will skip email OTP.`,
+      'clear-otp-bypass': `Clear OTP bypass for ${ids.length} site(s)? Updates will require OTP again.`,
     };
     if (!confirm(labels[action])) return;
 
@@ -946,7 +1108,7 @@ export default function SuperAdminPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                   <select
                     value={subdomainStatusFilter}
                     onChange={(e) => setSubdomainStatusFilter(e.target.value)}
@@ -956,6 +1118,26 @@ export default function SuperAdminPage() {
                     <option value="active">Active</option>
                     <option value="pending">Pending</option>
                     <option value="suspended">Suspended</option>
+                  </select>
+                  <select
+                    value={subscriptionFilter}
+                    onChange={(e) => setSubscriptionFilter(e.target.value)}
+                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="all">All Subscription</option>
+                    <option value="trial">Trial</option>
+                    <option value="active">Paid</option>
+                    <option value="expired">Expired</option>
+                    <option value="blocked">Blocked</option>
+                  </select>
+                  <select
+                    value={otpBypassFilter}
+                    onChange={(e) => setOtpBypassFilter(e.target.value)}
+                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="all">All OTP Bypass</option>
+                    <option value="enabled">OTP Bypass On</option>
+                    <option value="disabled">OTP Bypass Off</option>
                   </select>
                   <InfiniteSelect
                     options={districts.map(d => ({ id: d.id, name: d.name, nameMarathi: d.nameMarathi }))}
@@ -1049,6 +1231,8 @@ export default function SuperAdminPage() {
                       size="sm"
                       onClick={() => {
                         setSubdomainStatusFilter('all');
+                        setSubscriptionFilter('all');
+                        setOtpBypassFilter('all');
                         setSelectedDistrictId('');
                         setSelectedSubDistrictId('');
                         setSelectedVillageId('');
@@ -1057,6 +1241,8 @@ export default function SuperAdminPage() {
                         setSubdomainSearchTerm('');
                         setSubdomainSortKey('createdAt');
                         setSubdomainSortDir('desc');
+                        setSubdomainPage(1);
+                        router.replace('/super-admin?tab=subdomains', { scroll: false });
                       }}
                     >
                       Reset
@@ -1138,6 +1324,27 @@ export default function SuperAdminPage() {
                       <Unlock className="mr-1.5 h-3.5 w-3.5" />
                       Unblock
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-violet-200 text-violet-700 hover:bg-violet-50"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('bypass-otp')}
+                    >
+                      <ShieldOff className="mr-1.5 h-3.5 w-3.5" />
+                      Bypass OTP
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkBusy || selectedSubdomainIds.size === 0}
+                      onClick={() => runBulkSubscriptionAction('clear-otp-bypass')}
+                    >
+                      <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                      Clear OTP Bypass
+                    </Button>
                   </div>
                 </div>
               ) : null}
@@ -1147,7 +1354,9 @@ export default function SuperAdminPage() {
                   <SAThead>
                     <tr>
                       {canDelete ? <SATh className="w-10"> </SATh> : null}
-                      <SATh>Village</SATh>
+                      <SATh>जिल्हा / District</SATh>
+                      <SATh>तालुका / Sub-District</SATh>
+                      <SATh>गाव / Village</SATh>
                       <SATh>Subdomain</SATh>
                       <SATh>Contact</SATh>
                       <SATh>Status</SATh>
@@ -1173,6 +1382,16 @@ export default function SuperAdminPage() {
                             </SATd>
                           ) : null}
                           <SATd>
+                            <span className="text-slate-800">
+                              {subdomain.districtName?.trim() || '—'}
+                            </span>
+                          </SATd>
+                          <SATd>
+                            <span className="text-slate-800">
+                              {subdomain.subDistrictName?.trim() || '—'}
+                            </span>
+                          </SATd>
+                          <SATd>
                             <p className="font-medium text-slate-900">{subdomain.villageName}</p>
                             <p className="text-xs text-slate-500">{subdomain.villageNameEn}</p>
                           </SATd>
@@ -1186,9 +1405,16 @@ export default function SuperAdminPage() {
                             <p className="text-xs text-slate-500">{subdomain.email}</p>
                           </SATd>
                           <SATd>
-                            <Badge className={getStatusColor(subdomain.status)}>
-                              {subdomain.status}
-                            </Badge>
+                            <div className="flex flex-col gap-1">
+                              <Badge className={getStatusColor(subdomain.status)}>
+                                {subdomain.status}
+                              </Badge>
+                              {subdomain.otpBypassEnabled ? (
+                                <Badge className="bg-violet-100 text-violet-800 hover:bg-violet-100">
+                                  OTP Bypass
+                                </Badge>
+                              ) : null}
+                            </div>
                           </SATd>
                           <SATd>
                             <Badge className={subBadge.className}>{subBadge.label}</Badge>
