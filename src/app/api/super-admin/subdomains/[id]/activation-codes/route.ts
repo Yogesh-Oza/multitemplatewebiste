@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { canDelete, isSuperAdmin } from '@/lib/auth-helpers';
 import { prisma } from '@/lib/prisma';
+import { isPaymentMode } from '@/lib/payment-modes';
 import {
   generateActivationCodePlaintext,
   getOrCreatePlatformSettings,
@@ -39,6 +40,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
         usedAt: true,
         usedByAdminId: true,
         isRevoked: true,
+        paymentAmount: true,
+        paymentMode: true,
+        paymentReference: true,
+        paymentNote: true,
+        paymentDate: true,
         createdAt: true,
       },
     });
@@ -91,6 +97,37 @@ export async function POST(request: NextRequest, context: RouteContext) {
       );
     }
 
+    const paymentAmount = Number(body.paymentAmount);
+    if (!Number.isFinite(paymentAmount) || paymentAmount < 0) {
+      return NextResponse.json(
+        { error: 'Payment amount is required (0 or more)' },
+        { status: 400 }
+      );
+    }
+
+    const paymentMode =
+      typeof body.paymentMode === 'string' ? body.paymentMode.trim().toLowerCase() : '';
+    if (!isPaymentMode(paymentMode)) {
+      return NextResponse.json(
+        { error: 'Select a valid payment mode (UPI, Cheque, Cash, etc.)' },
+        { status: 400 }
+      );
+    }
+
+    const paymentReference =
+      typeof body.paymentReference === 'string'
+        ? body.paymentReference.trim().slice(0, 120)
+        : '';
+    const paymentNote =
+      typeof body.paymentNote === 'string' ? body.paymentNote.trim().slice(0, 500) : '';
+
+    let paymentDate: Date | null = null;
+    if (typeof body.paymentDate === 'string' && body.paymentDate) {
+      const parsed = new Date(body.paymentDate);
+      if (!Number.isNaN(parsed.getTime())) paymentDate = parsed;
+    }
+    if (!paymentDate) paymentDate = new Date();
+
     let expiresAt: Date | null = null;
     if (Number.isFinite(codeExpiresInDays) && codeExpiresInDays > 0) {
       expiresAt = new Date();
@@ -112,6 +149,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
         days: Math.floor(days),
         createdByAdminId: adminId,
         expiresAt,
+        paymentAmount,
+        paymentMode,
+        paymentReference: paymentReference || null,
+        paymentNote: paymentNote || null,
+        paymentDate,
       },
     });
 
@@ -120,6 +162,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
       code: plaintext,
       days: record.days,
       expiresAt: record.expiresAt,
+      paymentAmount: record.paymentAmount,
+      paymentMode: record.paymentMode,
+      paymentReference: record.paymentReference,
       subdomain: subdomain.subdomain,
       villageName: subdomain.villageName,
       createdAt: record.createdAt,

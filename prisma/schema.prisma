@@ -2546,6 +2546,13 @@ model SubscriptionActivationCode {
   usedAt           DateTime?
   usedByAdminId    String?   @db.ObjectId
   isRevoked        Boolean   @default(false)
+  /// Payment recorded when generating this activation code
+  paymentAmount    Float?
+  /// upi | cheque | cash | bank_transfer | neft | rtgs | card | other
+  paymentMode      String?
+  paymentReference String?
+  paymentNote      String?
+  paymentDate      DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

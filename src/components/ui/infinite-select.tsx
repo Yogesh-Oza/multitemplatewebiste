@@ -20,6 +20,8 @@ interface InfiniteSelectProps {
   searchTerm: string;
   onSearchChange: (term: string) => void;
   disabled?: boolean;
+  /** Extra classes for the trigger button (e.g. consistent filter height) */
+  triggerClassName?: string;
 }
 
 export function InfiniteSelect({
@@ -32,7 +34,8 @@ export function InfiniteSelect({
   onLoadMore,
   searchTerm,
   onSearchChange,
-  disabled = false
+  disabled = false,
+  triggerClassName = '',
 }: InfiniteSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchInput, setSearchInput] = useState(searchTerm);
@@ -84,11 +87,13 @@ export function InfiniteSelect({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={disabled}
-        className={`w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-left flex items-center justify-between ${
-          disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'
-        }`}
+        className={`w-full border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-left flex items-center justify-between ${
+          triggerClassName || 'p-3'
+        } ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'}`}
       >
-        <span className={selectedOption ? 'text-gray-900' : 'text-gray-500'}>
+        <span
+          className={`truncate ${selectedOption ? 'text-gray-900' : 'text-gray-500'}`}
+        >
           {selectedOption 
             ? `${selectedOption.name}${selectedOption.nameMarathi ? ` (${selectedOption.nameMarathi})` : ''}`
             : placeholder

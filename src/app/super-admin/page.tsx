@@ -26,6 +26,10 @@ import {
   Clock,
   ShieldOff,
   ShieldCheck,
+  IndianRupee,
+  CalendarDays,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import UserManagementModal from '@/components/admin/user-management-modal';
@@ -34,6 +38,12 @@ import SubdomainRegisterModal from '@/components/admin/subdomain-register-modal'
 import ConfirmationModal from '@/components/admin/confirmation-modal';
 import ActivationCodeModal from '@/components/admin/activation-code-modal';
 import { SuperAdminPagination } from '@/components/admin/super-admin-pagination';
+import {
+  DonutChart,
+  GroupedVerticalBarChart,
+  VerticalBarChart,
+  formatInr,
+} from '@/components/admin/super-admin-charts';
 import {
   SAEmptyRow,
   SAFilters,
@@ -47,6 +57,12 @@ import {
 } from '@/components/admin/super-admin-ui';
 import { useVillageData } from '@/hooks/useVillageData';
 import { getSubscriptionStatus } from '@/lib/subscription-access';
+import {
+  OVERVIEW_RANGE_OPTIONS,
+  isDateInOverviewRange,
+  normalizeOverviewRange,
+  type OverviewRangeKey,
+} from '@/lib/overview-range';
 
 const PAGE_SIZE = 20;
 
@@ -56,7 +72,48 @@ type OverviewPayload = {
     superAdmins: number;
     totalSubdomains: number;
     activeSubdomains: number;
+    otpBypassCount?: number;
+    totalRevenue?: number;
+    usedRevenue?: number;
+    paymentTransactions?: number;
   };
+  subscriptionMix?: {
+    trial: number;
+    active: number;
+    expired: number;
+    blocked: number;
+  };
+  revenueByPaymentMode?: Array<{
+    mode: string;
+    label: string;
+    amount: number;
+  }>;
+  revenueByDistrictTop?: Array<{
+    district: string;
+    amount: number;
+  }>;
+  revenueBySubDistrictTop?: Array<{
+    subDistrict: string;
+    amount: number;
+  }>;
+  monthlyRevenue?: Array<{
+    month: string;
+    amount: number;
+  }>;
+  monthlyRevenueBySubDistrict?: Array<{
+    month: string;
+    series: Array<{ key: string; label: string; amount: number }>;
+  }>;
+  monthlySubscription?: Array<{
+    month: string;
+    series: Array<{ key: string; label: string; amount: number }>;
+  }>;
+  monthlySiteStatus?: Array<{
+    month: string;
+    series: Array<{ key: string; label: string; amount: number }>;
+  }>;
+  range?: string;
+  bucket?: string;
   recentUsers: Array<{
     id: string;
     username: string;
@@ -126,6 +183,19 @@ export default function SuperAdminPage() {
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [overviewRange, setOverviewRange] = useState<OverviewRangeKey>(() =>
+    normalizeOverviewRange(searchParams.get('range'))
+  );
+  const [customFrom, setCustomFrom] = useState(
+    () => searchParams.get('from') || ''
+  );
+  const [customTo, setCustomTo] = useState(() => searchParams.get('to') || '');
+  const [timePeriodOpen, setTimePeriodOpen] = useState(false);
+  const timePeriodRef = useRef<HTMLDivElement>(null);
+
+  const overviewRangeLabel =
+    OVERVIEW_RANGE_OPTIONS.find((o) => o.key === overviewRange)?.label ||
+    'This Month';
   const [usersLoaded, setUsersLoaded] = useState(false);
   const [subdomainsLoaded, setSubdomainsLoaded] = useState(false);
   const [userPage, setUserPage] = useState(1);
@@ -246,7 +316,7 @@ export default function SuperAdminPage() {
   const locationFiltersHydratedRef = useRef(false);
   const skipNextUrlSyncRef = useRef(false);
 
-  const buildSubdomainsHref = useCallback(
+  const buildFilterParams = useCallback(
     (overrides?: {
       q?: string;
       status?: string;
@@ -255,6 +325,9 @@ export default function SuperAdminPage() {
       district?: string;
       taluka?: string;
       village?: string;
+      range?: string;
+      from?: string;
+      to?: string;
       sort?: string;
       dir?: string;
       page?: number;
@@ -266,12 +339,14 @@ export default function SuperAdminPage() {
       const district = overrides?.district ?? selectedDistrictId;
       const taluka = overrides?.taluka ?? selectedSubDistrictId;
       const village = overrides?.village ?? selectedVillageId;
+      const range = overrides?.range ?? overviewRange;
+      const from = overrides?.from ?? customFrom;
+      const to = overrides?.to ?? customTo;
       const sort = overrides?.sort ?? subdomainSortKey;
       const dir = overrides?.dir ?? subdomainSortDir;
       const page = overrides?.page ?? subdomainPage;
 
       const params = new URLSearchParams();
-      params.set('tab', 'subdomains');
       if (q.trim()) params.set('q', q.trim());
       if (status && status !== 'all') params.set('status', status);
       if (subscription && subscription !== 'all') params.set('subscription', subscription);
@@ -279,10 +354,13 @@ export default function SuperAdminPage() {
       if (district) params.set('district', district);
       if (taluka) params.set('taluka', taluka);
       if (village) params.set('village', village);
+      if (range && range !== 'thisMonth') params.set('range', range);
+      if (range === 'custom' && from) params.set('from', from);
+      if (range === 'custom' && to) params.set('to', to);
       if (sort && sort !== 'createdAt') params.set('sort', sort);
       if (dir && dir !== 'desc') params.set('dir', dir);
       if (page > 1) params.set('page', String(page));
-      return `/super-admin?${params.toString()}`;
+      return params;
     },
     [
       subdomainSearchTerm,
@@ -292,35 +370,115 @@ export default function SuperAdminPage() {
       selectedDistrictId,
       selectedSubDistrictId,
       selectedVillageId,
+      overviewRange,
+      customFrom,
+      customTo,
       subdomainSortKey,
       subdomainSortDir,
       subdomainPage,
     ]
   );
 
+  const buildSubdomainsHref = useCallback(
+    (overrides?: Parameters<typeof buildFilterParams>[0]) => {
+      const params = buildFilterParams(overrides);
+      params.set('tab', 'subdomains');
+      return `/super-admin?${params.toString()}`;
+    },
+    [buildFilterParams]
+  );
+
+  const buildOverviewHref = useCallback(
+    (overrides?: Parameters<typeof buildFilterParams>[0]) => {
+      const params = buildFilterParams({ ...overrides, page: 1 });
+      params.delete('sort');
+      params.delete('dir');
+      params.delete('page');
+      const qs = params.toString();
+      return qs ? `/super-admin?${qs}` : '/super-admin';
+    },
+    [buildFilterParams]
+  );
+
   const setTab = (tab: 'overview' | 'users' | 'subdomains') => {
-    if (tab === 'overview') router.push('/super-admin');
+    if (tab === 'overview') router.push(buildOverviewHref());
     else if (tab === 'users') router.push('/super-admin?tab=users');
     else router.push(buildSubdomainsHref({ page: subdomainPage }));
   };
 
-  // Keep subdomain filters in the URL
+  /** Navigate to Subdomains with current filters + click overrides (charts/KPI). */
+  const openFilteredSubdomains = (overrides?: {
+    q?: string;
+    status?: string;
+    subscription?: string;
+    otpBypass?: string;
+    district?: string;
+    taluka?: string;
+    village?: string;
+    range?: string;
+    from?: string;
+    to?: string;
+  }) => {
+    if (overrides?.q !== undefined) setSubdomainSearchTerm(overrides.q);
+    if (overrides?.status !== undefined) setSubdomainStatusFilter(overrides.status);
+    if (overrides?.subscription !== undefined) {
+      setSubscriptionFilter(overrides.subscription);
+    }
+    if (overrides?.otpBypass !== undefined) setOtpBypassFilter(overrides.otpBypass);
+    if (overrides?.district !== undefined) setSelectedDistrictId(overrides.district);
+    if (overrides?.taluka !== undefined) setSelectedSubDistrictId(overrides.taluka);
+    if (overrides?.village !== undefined) setSelectedVillageId(overrides.village);
+    if (overrides?.range !== undefined) {
+      setOverviewRange(normalizeOverviewRange(overrides.range));
+    }
+    if (overrides?.from !== undefined) setCustomFrom(overrides.from);
+    if (overrides?.to !== undefined) setCustomTo(overrides.to);
+    setSubdomainPage(1);
+    skipNextUrlSyncRef.current = true;
+    router.push(buildSubdomainsHref({ ...overrides, page: 1 }));
+  };
+
+  const resetSharedFilters = () => {
+    setSubdomainStatusFilter('all');
+    setSubscriptionFilter('all');
+    setOtpBypassFilter('all');
+    setSelectedDistrictId('');
+    setSelectedSubDistrictId('');
+    setSelectedVillageId('');
+    clearSubDistricts();
+    clearVillages();
+    setSubdomainSearchTerm('');
+    setOverviewRange('thisMonth');
+    setCustomFrom('');
+    setCustomTo('');
+    setSubdomainSortKey('createdAt');
+    setSubdomainSortDir('desc');
+    setSubdomainPage(1);
+  };
+
+  // Keep filters in the URL (overview + subdomains)
   useEffect(() => {
-    if (activeTab !== 'subdomains') return;
+    if (activeTab !== 'subdomains' && activeTab !== 'overview') return;
     if (skipNextUrlSyncRef.current) {
       skipNextUrlSyncRef.current = false;
       return;
     }
-    const nextHref = buildSubdomainsHref();
+    const nextHref =
+      activeTab === 'overview' ? buildOverviewHref() : buildSubdomainsHref();
     const currentHref = `/super-admin${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
     if (currentHref !== nextHref) {
       router.replace(nextHref, { scroll: false });
     }
-  }, [activeTab, buildSubdomainsHref, router, searchParams]);
+  }, [activeTab, buildOverviewHref, buildSubdomainsHref, router, searchParams]);
 
   // Restore district → taluka → village option lists from URL ids
   useEffect(() => {
-    if (activeTab !== 'subdomains' || locationFiltersHydratedRef.current) return;
+    if (
+      (activeTab !== 'subdomains' && activeTab !== 'overview') ||
+      locationFiltersHydratedRef.current
+    ) {
+      return;
+    }
     locationFiltersHydratedRef.current = true;
     const districtId = selectedDistrictId;
     const talukaId = selectedSubDistrictId;
@@ -358,10 +516,33 @@ export default function SuperAdminPage() {
   };
 
 
-  const loadOverview = async () => {
+  const loadOverview = async (range = overviewRange) => {
     setLoading(true);
     try {
-      const res = await fetch('/api/super-admin/overview', { cache: 'no-store' });
+      const params = new URLSearchParams();
+      params.set('range', range);
+      if (range === 'custom') {
+        if (customFrom) params.set('from', customFrom);
+        if (customTo) params.set('to', customTo);
+      }
+      if (subdomainSearchTerm.trim()) params.set('q', subdomainSearchTerm.trim());
+      if (subdomainStatusFilter !== 'all') params.set('status', subdomainStatusFilter);
+      if (subscriptionFilter !== 'all') params.set('subscription', subscriptionFilter);
+      if (otpBypassFilter !== 'all') params.set('otpBypass', otpBypassFilter);
+
+      const districtName =
+        districts.find((d) => d.id === selectedDistrictId)?.name || '';
+      const talukaName =
+        subDistricts.find((sd) => sd.id === selectedSubDistrictId)?.name || '';
+      const villageName =
+        villages.find((v) => v.id === selectedVillageId)?.name || '';
+      if (districtName) params.set('districtName', districtName);
+      if (talukaName) params.set('talukaName', talukaName);
+      if (villageName) params.set('villageName', villageName);
+
+      const res = await fetch(`/api/super-admin/overview?${params.toString()}`, {
+        cache: 'no-store',
+      });
       if (res.ok) {
         setOverview(await res.json());
         setOverviewLoaded(true);
@@ -372,6 +553,20 @@ export default function SuperAdminPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!timePeriodOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (
+        timePeriodRef.current &&
+        !timePeriodRef.current.contains(e.target as Node)
+      ) {
+        setTimePeriodOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [timePeriodOpen]);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -418,11 +613,6 @@ export default function SuperAdminPage() {
   };
 
   useEffect(() => {
-    if (activeTab === 'overview') {
-      if (!overviewLoaded) loadOverview();
-      else setLoading(false);
-      return;
-    }
     if (activeTab === 'users') {
       if (!usersLoaded) loadUsers();
       else setLoading(false);
@@ -434,6 +624,43 @@ export default function SuperAdminPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
+
+  const overviewDistrictName =
+    districts.find((d) => d.id === selectedDistrictId)?.name || '';
+  const overviewTalukaName =
+    subDistricts.find((sd) => sd.id === selectedSubDistrictId)?.name || '';
+  const overviewVillageName =
+    villages.find((v) => v.id === selectedVillageId)?.name || '';
+
+  // Reload overview whenever date / shared filters change
+  useEffect(() => {
+    if (activeTab !== 'overview') return;
+    // Wait until location names resolve when IDs are selected
+    if (selectedDistrictId && !overviewDistrictName) return;
+    if (selectedSubDistrictId && !overviewTalukaName) return;
+    if (selectedVillageId && !overviewVillageName) return;
+
+    const timer = setTimeout(() => {
+      void loadOverview(overviewRange);
+    }, subdomainSearchTerm.trim() ? 350 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeTab,
+    overviewRange,
+    customFrom,
+    customTo,
+    subdomainSearchTerm,
+    subdomainStatusFilter,
+    subscriptionFilter,
+    otpBypassFilter,
+    selectedDistrictId,
+    selectedSubDistrictId,
+    selectedVillageId,
+    overviewDistrictName,
+    overviewTalukaName,
+    overviewVillageName,
+  ]);
 
   const getRoleColor = (role: string) => {
     switch (role) {
@@ -525,6 +752,13 @@ export default function SuperAdminPage() {
       subdomain.villageName === selectedVillageName ||
       subdomain.villageNameEn === selectedVillageName;
 
+    const matchesDate = isDateInOverviewRange(
+      subdomain.createdAt,
+      overviewRange,
+      customFrom,
+      customTo
+    );
+
     return (
       matchesSearch &&
       matchesStatus &&
@@ -532,7 +766,8 @@ export default function SuperAdminPage() {
       matchesOtpBypass &&
       matchesDistrict &&
       matchesSubDistrict &&
-      matchesVillage
+      matchesVillage &&
+      matchesDate
     );
   });
 
@@ -564,6 +799,9 @@ export default function SuperAdminPage() {
     selectedDistrictId,
     selectedSubDistrictId,
     selectedVillageId,
+    overviewRange,
+    customFrom,
+    customTo,
     subdomainSortKey,
     subdomainSortDir,
   ]);
@@ -778,7 +1016,7 @@ export default function SuperAdminPage() {
               ? `${filteredUsers.length} users matching filters`
               : activeTab === 'subdomains'
                 ? `${sortedSubdomains.length} subdomains matching filters`
-                : 'Fast platform summary (counts + latest 5 records)'
+                : 'Platform + revenue overview (click charts to open filtered subdomains)'
           }
           actions={
             activeTab === 'subdomains' ? (
@@ -796,6 +1034,295 @@ export default function SuperAdminPage() {
         {/* Overview Tab */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
+            <SAFilters>
+              <div className="flex flex-col gap-3">
+                <div className="relative w-full">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    placeholder="Search subdomains by village name or contact..."
+                    value={subdomainSearchTerm}
+                    onChange={(e) => setSubdomainSearchTerm(e.target.value)}
+                    className="h-10 pl-10"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+                  <div className="relative w-full" ref={timePeriodRef}>
+                    <button
+                      type="button"
+                      onClick={() => setTimePeriodOpen((o) => !o)}
+                      className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-3 text-left text-sm transition hover:bg-violet-50"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <CalendarDays className="h-4 w-4 shrink-0 text-violet-600" />
+                        <span className="min-w-0 truncate">
+                          <span className="block text-[10px] font-medium leading-none text-violet-600">
+                            Time Period
+                          </span>
+                          <span className="block truncate font-medium text-slate-900">
+                            {overviewRangeLabel}
+                          </span>
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition ${
+                          timePeriodOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {timePeriodOpen ? (
+                      <div className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+                        {OVERVIEW_RANGE_OPTIONS.map((opt) => {
+                          const selected = overviewRange === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => {
+                                setOverviewRange(opt.key);
+                                setTimePeriodOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50 ${
+                                selected
+                                  ? 'bg-violet-50 font-medium text-slate-900'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {selected ? (
+                                <Check className="h-4 w-4 text-violet-600" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                  <select
+                    value={subdomainStatusFilter}
+                    onChange={(e) => setSubdomainStatusFilter(e.target.value)}
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="pending">Pending</option>
+                    <option value="suspended">Suspended</option>
+                  </select>
+                  <select
+                    value={subscriptionFilter}
+                    onChange={(e) => setSubscriptionFilter(e.target.value)}
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <option value="all">All Subscription</option>
+                    <option value="trial">Trial</option>
+                    <option value="active">Paid</option>
+                    <option value="expired">Expired</option>
+                    <option value="blocked">Blocked</option>
+                  </select>
+                  <select
+                    value={otpBypassFilter}
+                    onChange={(e) => setOtpBypassFilter(e.target.value)}
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <option value="all">All OTP Bypass</option>
+                    <option value="enabled">OTP Bypass On</option>
+                    <option value="disabled">OTP Bypass Off</option>
+                  </select>
+                  <InfiniteSelect
+                    options={districts.map((d) => ({
+                      id: d.id,
+                      name: d.name,
+                      nameMarathi: d.nameMarathi,
+                    }))}
+                    value={selectedDistrictId}
+                    onChange={(value) => {
+                      setSelectedDistrictId(value);
+                      setSelectedSubDistrictId('');
+                      setSelectedVillageId('');
+                      clearSubDistricts();
+                      clearVillages();
+                      if (value) fetchSubDistricts(value);
+                    }}
+                    placeholder="जिल्हा / District"
+                    loading={villageLoading.districts}
+                    hasMore={pagination.districts?.hasMore || false}
+                    onLoadMore={handleDistrictLoadMore}
+                    searchTerm={districtSearchTerm}
+                    onSearchChange={(term) => {
+                      setDistrictSearchTerm(term);
+                      fetchDistricts(1, false, term);
+                    }}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
+                  />
+                  <InfiniteSelect
+                    options={subDistricts.map((sd) => ({
+                      id: sd.id,
+                      name: sd.name,
+                      nameMarathi: sd.nameMarathi,
+                    }))}
+                    value={selectedSubDistrictId}
+                    onChange={(value) => {
+                      setSelectedSubDistrictId(value);
+                      setSelectedVillageId('');
+                      clearVillages();
+                      if (value) fetchVillages(value);
+                    }}
+                    placeholder="तालुका / Sub-District"
+                    loading={villageLoading.subDistricts}
+                    hasMore={pagination.subDistricts?.hasMore || false}
+                    onLoadMore={handleSubDistrictLoadMore}
+                    searchTerm={subDistrictSearchTerm}
+                    onSearchChange={(term) => {
+                      setSubDistrictSearchTerm(term);
+                    }}
+                    disabled={!selectedDistrictId}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
+                  />
+                  <InfiniteSelect
+                    options={villages.map((v) => ({
+                      id: v.id,
+                      name: v.name,
+                      nameMarathi: v.nameMarathi,
+                    }))}
+                    value={selectedVillageId}
+                    onChange={(value) => setSelectedVillageId(value)}
+                    placeholder="गाव / Village"
+                    loading={villageLoading.villages}
+                    hasMore={pagination.villages?.hasMore || false}
+                    onLoadMore={handleVillageLoadMore}
+                    searchTerm={villageSearchTerm}
+                    onSearchChange={(term) => {
+                      setVillageSearchTerm(term);
+                      if (selectedSubDistrictId) {
+                        fetchVillages(selectedSubDistrictId, term, 1, false);
+                      }
+                    }}
+                    disabled={!selectedSubDistrictId}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
+                  />
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      resetSharedFilters();
+                      router.replace('/super-admin', { scroll: false });
+                    }}
+                    className="h-10 w-full"
+                  >
+                    Reset
+                  </Button>
+                </div>
+                {overviewRange === 'custom' ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="flex flex-col gap-1 text-xs text-slate-500">
+                      From
+                      <Input
+                        type="date"
+                        value={customFrom}
+                        onChange={(e) => setCustomFrom(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-slate-500">
+                      To
+                      <Input
+                        type="date"
+                        value={customTo}
+                        onChange={(e) => setCustomTo(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                  </div>
+                ) : null}
+              </div>
+            </SAFilters>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Card
+                className="cursor-pointer border-slate-200 shadow-sm transition hover:border-emerald-300"
+                onClick={() => openFilteredSubdomains({ subscription: 'active' })}
+              >
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-500">Paid (unlocked)</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {overview?.subscriptionMix?.active ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
+                      <CreditCard className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs font-medium text-emerald-700">
+                    Open paid filter →
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card
+                className="cursor-pointer border-slate-200 shadow-sm transition hover:border-sky-300"
+                onClick={() => openFilteredSubdomains({ subscription: 'trial' })}
+              >
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-500">Trial</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {overview?.subscriptionMix?.trial ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-sky-50 p-3 text-sky-700">
+                      <Clock className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs font-medium text-sky-700">
+                    Open trial filter →
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-500">Total Revenue</p>
+                      <p className="mt-1 text-2xl font-semibold text-slate-900">
+                        {formatInr(stats?.totalRevenue ?? 0)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
+                      <IndianRupee className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    {stats?.paymentTransactions ?? 0} payment records · redeemed{' '}
+                    {formatInr(stats?.usedRevenue ?? 0)}
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card
+                className="cursor-pointer border-slate-200 shadow-sm transition hover:border-violet-300"
+                onClick={() => openFilteredSubdomains({ otpBypass: 'enabled' })}
+              >
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-500">OTP Bypass On</p>
+                      <p className="mt-1 text-3xl font-semibold text-slate-900">
+                        {stats?.otpBypassCount ?? 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-violet-50 p-3 text-violet-700">
+                      <ShieldOff className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <p className="mt-3 text-xs font-medium text-violet-700">
+                    Open OTP bypass filter →
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <Card className="border-slate-200 shadow-sm">
                 <CardContent className="p-5">
@@ -820,7 +1347,10 @@ export default function SuperAdminPage() {
                 </CardContent>
               </Card>
 
-              <Card className="border-slate-200 shadow-sm">
+              <Card
+                className="cursor-pointer border-slate-200 shadow-sm"
+                onClick={() => setTab('subdomains')}
+              >
                 <CardContent className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
@@ -833,13 +1363,9 @@ export default function SuperAdminPage() {
                       <Globe className="h-5 w-5" />
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setTab('subdomains')}
-                    className="mt-3 text-xs font-medium text-emerald-700 hover:underline"
-                  >
-                    Manage subdomains
-                  </button>
+                  <p className="mt-3 text-xs font-medium text-emerald-700">
+                    Manage subdomains →
+                  </p>
                 </CardContent>
               </Card>
 
@@ -859,19 +1385,255 @@ export default function SuperAdminPage() {
                 </CardContent>
               </Card>
 
-              <Card className="border-slate-200 shadow-sm">
+              <Card
+                className="cursor-pointer border-slate-200 shadow-sm"
+                onClick={() => openFilteredSubdomains({ subscription: 'expired' })}
+              >
                 <CardContent className="p-5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm text-slate-500">Total Subdomains</p>
+                      <p className="text-sm text-slate-500">Expired / Blocked</p>
                       <p className="mt-1 text-3xl font-semibold text-slate-900">
-                        {stats?.totalSubdomains ?? 0}
+                        {(overview?.subscriptionMix?.expired ?? 0) +
+                          (overview?.subscriptionMix?.blocked ?? 0)}
                       </p>
                     </div>
                     <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
                       <Activity className="h-5 w-5" />
                     </div>
                   </div>
+                  <p className="mt-3 text-xs text-slate-500">
+                    Expired {overview?.subscriptionMix?.expired ?? 0} · Blocked{' '}
+                    {overview?.subscriptionMix?.blocked ?? 0}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <VerticalBarChart
+                    title="Revenue by period"
+                    description={`Activation payment revenue (${overviewRangeLabel}). Click a bar to open paid subdomains.`}
+                    bars={(overview?.monthlyRevenue || []).map((row) => ({
+                      key: row.month,
+                      label: row.month,
+                      value: row.amount,
+                      color: '#111827',
+                    }))}
+                    onBarClick={() =>
+                      openFilteredSubdomains({ subscription: 'active' })
+                    }
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <GroupedVerticalBarChart
+                    title="Sub-district revenue by period"
+                    description={`Top talukas by activation payments (${overviewRangeLabel}). Click chart to open paid subdomains.`}
+                    months={overview?.monthlyRevenueBySubDistrict || []}
+                    seriesKeys={(overview?.revenueBySubDistrictTop || [])
+                      .slice(0, 5)
+                      .map((row, i) => ({
+                        key: row.subDistrict,
+                        label: row.subDistrict,
+                        color: [
+                          '#0f766e',
+                          '#0284c7',
+                          '#ea580c',
+                          '#7c3aed',
+                          '#111827',
+                        ][i % 5],
+                      }))}
+                    onClick={() =>
+                      openFilteredSubdomains({ subscription: 'active' })
+                    }
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <GroupedVerticalBarChart
+                    title="Subscriptions by period"
+                    description={`New subdomains by subscription status (${overviewRangeLabel}).`}
+                    valueFormat="count"
+                    variant="stacked"
+                    months={overview?.monthlySubscription || []}
+                    seriesKeys={[
+                      { key: 'trial', label: 'Trial', color: '#38bdf8' },
+                      { key: 'active', label: 'Paid', color: '#f97316' },
+                      { key: 'expired', label: 'Expired', color: '#facc15' },
+                      { key: 'blocked', label: 'Blocked', color: '#b91c1c' },
+                    ]}
+                    onClick={() => openFilteredSubdomains()}
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <GroupedVerticalBarChart
+                    title="Site status by period"
+                    description={`New subdomains by site status (${overviewRangeLabel}).`}
+                    valueFormat="count"
+                    variant="stacked"
+                    months={overview?.monthlySiteStatus || []}
+                    seriesKeys={[
+                      { key: 'active', label: 'Active', color: '#0f766e' },
+                      { key: 'pending', label: 'Pending', color: '#0284c7' },
+                      { key: 'suspended', label: 'Suspended', color: '#ea580c' },
+                      { key: 'other', label: 'Other', color: '#64748b' },
+                    ]}
+                    onClick={() => openFilteredSubdomains()}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <DonutChart
+                    title="Subscription status"
+                    description="Click a slice to filter the subdomain register."
+                    slices={[
+                      {
+                        key: 'expired',
+                        label: 'Expired',
+                        value: overview?.subscriptionMix?.expired ?? 0,
+                        color: '#f59e0b',
+                      },
+                      {
+                        key: 'blocked',
+                        label: 'Blocked',
+                        value: overview?.subscriptionMix?.blocked ?? 0,
+                        color: '#b45309',
+                      },
+                      {
+                        key: 'trial',
+                        label: 'Trial',
+                        value: overview?.subscriptionMix?.trial ?? 0,
+                        color: '#fbbf24',
+                      },
+                      {
+                        key: 'active',
+                        label: 'Paid / active',
+                        value: overview?.subscriptionMix?.active ?? 0,
+                        color: '#111827',
+                      },
+                    ]}
+                    onSliceClick={(slice) =>
+                      openFilteredSubdomains({ subscription: slice.key })
+                    }
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <DonutChart
+                    title="Revenue by payment mode"
+                    description="Share of recorded activation payments. Click a slice for paid sites."
+                    valueMode="amount"
+                    slices={(overview?.revenueByPaymentMode || []).map((row, i) => ({
+                      key: row.mode,
+                      label: row.label,
+                      value: row.amount,
+                      amount: row.amount,
+                      color: ['#111827', '#334155', '#64748b', '#0f766e', '#0369a1', '#7c3aed'][
+                        i % 6
+                      ],
+                    }))}
+                    onSliceClick={() =>
+                      openFilteredSubdomains({ subscription: 'active' })
+                    }
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <DonutChart
+                    title="Revenue by district"
+                    description="Top districts by activation payment revenue."
+                    valueMode="amount"
+                    slices={(overview?.revenueByDistrictTop || []).map((row, i) => ({
+                      key: row.district,
+                      label: row.district,
+                      value: row.amount,
+                      amount: row.amount,
+                      color: ['#0f766e', '#0284c7', '#ea580c', '#111827', '#65a30d', '#7c3aed'][
+                        i % 6
+                      ],
+                    }))}
+                    onSliceClick={() =>
+                      openFilteredSubdomains({ subscription: 'active' })
+                    }
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <DonutChart
+                    title="Revenue by sub-district"
+                    description="Top talukas / sub-districts by activation payment revenue."
+                    valueMode="amount"
+                    slices={(overview?.revenueBySubDistrictTop || []).map((row, i) => ({
+                      key: row.subDistrict,
+                      label: row.subDistrict,
+                      value: row.amount,
+                      amount: row.amount,
+                      color: [
+                        '#0284c7',
+                        '#0f766e',
+                        '#ea580c',
+                        '#7c3aed',
+                        '#111827',
+                        '#65a30d',
+                        '#b45309',
+                        '#0369a1',
+                      ][i % 8],
+                    }))}
+                    onSliceClick={() =>
+                      openFilteredSubdomains({ subscription: 'active' })
+                    }
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className="border-slate-200 shadow-sm">
+                <CardContent className="p-5">
+                  <DonutChart
+                    title="OTP bypass"
+                    description="Click a slice to filter subdomains by OTP bypass."
+                    slices={[
+                      {
+                        key: 'enabled',
+                        label: 'Bypass On',
+                        value: stats?.otpBypassCount ?? 0,
+                        color: '#7c3aed',
+                      },
+                      {
+                        key: 'disabled',
+                        label: 'Bypass Off',
+                        value: Math.max(
+                          0,
+                          (stats?.totalSubdomains ?? 0) - (stats?.otpBypassCount ?? 0)
+                        ),
+                        color: '#cbd5e1',
+                      },
+                    ]}
+                    onSliceClick={(slice) =>
+                      openFilteredSubdomains({ otpBypass: slice.key })
+                    }
+                  />
                 </CardContent>
               </Card>
             </div>
@@ -1096,23 +1858,72 @@ export default function SuperAdminPage() {
         {activeTab === 'subdomains' && (
           <div className="space-y-4">
               <SAFilters>
-              <div className="flex flex-col gap-4">
-                <div className="flex-1">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      placeholder="Search subdomains by village name or contact..."
-                      value={subdomainSearchTerm}
-                      onChange={(e) => setSubdomainSearchTerm(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
+              <div className="flex flex-col gap-3">
+                <div className="relative w-full">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    placeholder="Search subdomains by village name or contact..."
+                    value={subdomainSearchTerm}
+                    onChange={(e) => setSubdomainSearchTerm(e.target.value)}
+                    className="h-10 pl-10"
+                  />
                 </div>
-                <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+                  <div className="relative w-full" ref={timePeriodRef}>
+                    <button
+                      type="button"
+                      onClick={() => setTimePeriodOpen((o) => !o)}
+                      className="flex h-10 w-full items-center justify-between gap-2 rounded-md border border-violet-200 bg-violet-50/70 px-3 text-left text-sm transition hover:bg-violet-50"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <CalendarDays className="h-4 w-4 shrink-0 text-violet-600" />
+                        <span className="min-w-0 truncate">
+                          <span className="block text-[10px] font-medium leading-none text-violet-600">
+                            Time Period
+                          </span>
+                          <span className="block truncate font-medium text-slate-900">
+                            {overviewRangeLabel}
+                          </span>
+                        </span>
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition ${
+                          timePeriodOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {timePeriodOpen ? (
+                      <div className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+                        {OVERVIEW_RANGE_OPTIONS.map((opt) => {
+                          const selected = overviewRange === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => {
+                                setOverviewRange(opt.key);
+                                setTimePeriodOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50 ${
+                                selected
+                                  ? 'bg-violet-50 font-medium text-slate-900'
+                                  : 'text-slate-700'
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                              {selected ? (
+                                <Check className="h-4 w-4 text-violet-600" />
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                   <select
                     value={subdomainStatusFilter}
                     onChange={(e) => setSubdomainStatusFilter(e.target.value)}
-                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                   >
                     <option value="all">All Status</option>
                     <option value="active">Active</option>
@@ -1122,7 +1933,7 @@ export default function SuperAdminPage() {
                   <select
                     value={subscriptionFilter}
                     onChange={(e) => setSubscriptionFilter(e.target.value)}
-                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                   >
                     <option value="all">All Subscription</option>
                     <option value="trial">Trial</option>
@@ -1133,7 +1944,7 @@ export default function SuperAdminPage() {
                   <select
                     value={otpBypassFilter}
                     onChange={(e) => setOtpBypassFilter(e.target.value)}
-                    className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                   >
                     <option value="all">All OTP Bypass</option>
                     <option value="enabled">OTP Bypass On</option>
@@ -1159,6 +1970,7 @@ export default function SuperAdminPage() {
                       setDistrictSearchTerm(term);
                       fetchDistricts(1, false, term);
                     }}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
                   />
                   <InfiniteSelect
                     options={subDistricts.map(sd => ({ id: sd.id, name: sd.name, nameMarathi: sd.nameMarathi }))}
@@ -1178,6 +1990,7 @@ export default function SuperAdminPage() {
                       setSubDistrictSearchTerm(term);
                     }}
                     disabled={!selectedDistrictId}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
                   />
                   <InfiniteSelect
                     options={villages.map(v => ({ id: v.id, name: v.name, nameMarathi: v.nameMarathi }))}
@@ -1193,61 +2006,60 @@ export default function SuperAdminPage() {
                       if (selectedSubDistrictId) fetchVillages(selectedSubDistrictId, term, 1, false);
                     }}
                     disabled={!selectedSubDistrictId}
+                    triggerClassName="h-10 px-3 text-sm rounded-md border-slate-200"
                   />
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      resetSharedFilters();
+                      router.replace('/super-admin?tab=subdomains', { scroll: false });
+                    }}
+                    className="h-10 w-full"
+                  >
+                    Reset
+                  </Button>
                 </div>
-                <div className="flex flex-col items-start gap-2 md:flex-row md:items-center">
-                  <div className="flex gap-2">
-                    <select
-                      value={subdomainSortKey}
-                      onChange={(e) => setSubdomainSortKey(e.target.value as any)}
-                      className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="createdAt">Sort by: Created</option>
-                      <option value="villageName">Sort by: Village Name</option>
-                      <option value="subdomain">Sort by: Subdomain</option>
-                      <option value="status">Sort by: Status</option>
-                    </select>
-                    <select
-                      value={subdomainSortDir}
-                      onChange={(e) => setSubdomainSortDir(e.target.value as any)}
-                      className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="asc">Asc</option>
-                      <option value="desc">Desc</option>
-                    </select>
+                {overviewRange === 'custom' ? (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="flex flex-col gap-1 text-xs text-slate-500">
+                      From
+                      <Input
+                        type="date"
+                        value={customFrom}
+                        onChange={(e) => setCustomFrom(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-slate-500">
+                      To
+                      <Input
+                        type="date"
+                        value={customTo}
+                        onChange={(e) => setCustomTo(e.target.value)}
+                        className="h-10"
+                      />
+                    </label>
                   </div>
-                  <div className="flex gap-2">
-                    {subdomainSearchTerm && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSubdomainSearchTerm('')}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setSubdomainStatusFilter('all');
-                        setSubscriptionFilter('all');
-                        setOtpBypassFilter('all');
-                        setSelectedDistrictId('');
-                        setSelectedSubDistrictId('');
-                        setSelectedVillageId('');
-                        clearSubDistricts();
-                        clearVillages();
-                        setSubdomainSearchTerm('');
-                        setSubdomainSortKey('createdAt');
-                        setSubdomainSortDir('desc');
-                        setSubdomainPage(1);
-                        router.replace('/super-admin?tab=subdomains', { scroll: false });
-                      }}
-                    >
-                      Reset
-                    </Button>
-                  </div>
+                ) : null}
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <select
+                    value={subdomainSortKey}
+                    onChange={(e) => setSubdomainSortKey(e.target.value as any)}
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <option value="createdAt">Sort by: Created</option>
+                    <option value="villageName">Sort by: Village Name</option>
+                    <option value="subdomain">Sort by: Subdomain</option>
+                    <option value="status">Sort by: Status</option>
+                  </select>
+                  <select
+                    value={subdomainSortDir}
+                    onChange={(e) => setSubdomainSortDir(e.target.value as any)}
+                    className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                  >
+                    <option value="asc">Asc</option>
+                    <option value="desc">Desc</option>
+                  </select>
                 </div>
               </div>
               </SAFilters>

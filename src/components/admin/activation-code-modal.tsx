@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Check, Copy, KeyRound, X } from 'lucide-react';
+import { PAYMENT_MODES, paymentModeLabel } from '@/lib/payment-modes';
 
 type SubdomainRef = {
   id: string;
@@ -24,6 +25,9 @@ type CodeRow = {
   expiresAt: string | null;
   usedAt: string | null;
   isRevoked: boolean;
+  paymentAmount?: number | null;
+  paymentMode?: string | null;
+  paymentReference?: string | null;
   createdAt: string;
 };
 
@@ -42,6 +46,13 @@ export default function ActivationCodeModal({
 }: ActivationCodeModalProps) {
   const [days, setDays] = useState(365);
   const [codeExpiresInDays, setCodeExpiresInDays] = useState(7);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState('upi');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
+  const [paymentDate, setPaymentDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
   const [generating, setGenerating] = useState(false);
   const [plaintext, setPlaintext] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -53,6 +64,11 @@ export default function ActivationCodeModal({
 
     const loadDefaultsAndCodes = async () => {
       setPlaintext(null);
+      setPaymentAmount('');
+      setPaymentMode('upi');
+      setPaymentReference('');
+      setPaymentNote('');
+      setPaymentDate(new Date().toISOString().slice(0, 10));
       setLoadingCodes(true);
       try {
         const [settingsRes, codesRes] = await Promise.all([
@@ -65,9 +81,13 @@ export default function ActivationCodeModal({
         }
         if (codesRes.ok) {
           setCodes(await codesRes.json());
+        } else {
+          toast.error('Failed to load recent codes');
+          setCodes([]);
         }
       } catch {
         toast.error('Failed to load activation codes');
+        setCodes([]);
       } finally {
         setLoadingCodes(false);
       }
@@ -83,6 +103,16 @@ export default function ActivationCodeModal({
       toast.error('Only super_admin can generate codes');
       return;
     }
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast.error('Enter a valid payment amount');
+      return;
+    }
+    if (!paymentMode) {
+      toast.error('Select payment mode');
+      return;
+    }
+
     setGenerating(true);
     try {
       const res = await fetch(
@@ -90,7 +120,15 @@ export default function ActivationCodeModal({
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ days, codeExpiresInDays }),
+          body: JSON.stringify({
+            days,
+            codeExpiresInDays,
+            paymentAmount: amount,
+            paymentMode,
+            paymentReference,
+            paymentNote,
+            paymentDate,
+          }),
         }
       );
       const data = await res.json();
@@ -99,7 +137,7 @@ export default function ActivationCodeModal({
         return;
       }
       setPlaintext(data.code);
-      toast.success('Code generated — copy it now');
+      toast.success('Activation OTP/code generated — copy it now');
       const codesRes = await fetch(
         `/api/super-admin/subdomains/${subdomain.id}/activation-codes`
       );
@@ -211,8 +249,72 @@ export default function ActivationCodeModal({
                   />
                 </div>
               </div>
+
+              <div className="rounded-lg border border-sky-100 bg-sky-50/60 p-3 space-y-3">
+                <p className="text-sm font-medium text-sky-900">Payment details</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentAmount">Amount (₹)</Label>
+                    <Input
+                      id="paymentAmount"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={paymentAmount}
+                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      placeholder="e.g. 4999"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentMode">Mode of payment</Label>
+                    <select
+                      id="paymentMode"
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value)}
+                      className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm"
+                    >
+                      {PAYMENT_MODES.map((mode) => (
+                        <option key={mode.value} value={mode.value}>
+                          {mode.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentReference">
+                      UPI / Cheque / Txn reference
+                    </Label>
+                    <Input
+                      id="paymentReference"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      placeholder="UPI ref / cheque no / UTR"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentDate">Payment date</Label>
+                    <Input
+                      id="paymentDate"
+                      type="date"
+                      value={paymentDate}
+                      onChange={(e) => setPaymentDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="paymentNote">Note (optional)</Label>
+                  <Input
+                    id="paymentNote"
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                    placeholder="Bank name, payer name, remarks..."
+                  />
+                </div>
+              </div>
+
               <Button type="button" onClick={handleGenerate} disabled={generating}>
-                {generating ? 'Generating...' : 'Generate one-time code'}
+                {generating ? 'Generating...' : 'Generate one-time code / OTP'}
               </Button>
             </div>
           ) : (
@@ -251,6 +353,19 @@ export default function ActivationCodeModal({
                     <div>
                       <span className="font-mono">{c.codePrefix || '****'}…</span>
                       <span className="ml-2 text-gray-500">{c.days} days</span>
+                      {typeof c.paymentAmount === 'number' ? (
+                        <span className="ml-2 text-slate-700">
+                          ₹{c.paymentAmount.toLocaleString('en-IN')}
+                          {c.paymentMode
+                            ? ` · ${paymentModeLabel(c.paymentMode)}`
+                            : ''}
+                        </span>
+                      ) : null}
+                      {c.paymentReference ? (
+                        <span className="ml-2 text-xs text-slate-500">
+                          ({c.paymentReference})
+                        </span>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-2">
                       {c.usedAt ? (
