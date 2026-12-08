@@ -160,6 +160,8 @@ export default function SubdomainRegisterPage() {
   const [isCheckingStep, setIsCheckingStep] = useState(false);
   const [isOpeningAccount, setIsOpeningAccount] = useState(false);
   const [isDownloadingScreenshot, setIsDownloadingScreenshot] = useState(false);
+  const [showContentChoiceModal, setShowContentChoiceModal] = useState(false);
+  const [isApplyingContentChoice, setIsApplyingContentChoice] = useState(false);
   const [showPassword, setShowPassword] = useState(true);
   const [submissionData, setSubmissionData] = useState<{
     subdomain?: string;
@@ -167,6 +169,8 @@ export default function SubdomainRegisterPage() {
     credentials?: { username: string; password: string };
     emailSent?: boolean;
     message?: string;
+    mode?: 'create' | 'update';
+    hasWebsiteContent?: boolean;
   } | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isCheckingAvailability, setIsCheckingAvailability] = useState<Record<string, boolean>>({});
@@ -573,47 +577,120 @@ export default function SubdomainRegisterPage() {
     setStep('password');
   };
 
-  const openAdminAccount = async (payload: {
+  const redirectToAdmin = (payload: {
     subdomain?: string;
-    credentials?: { username: string; password: string };
     adminUrl?: string;
+  }) => {
+    const subdomain = payload.subdomain || formData.subdomain;
+    toast.success('आपले खाते उघडत आहे...');
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLocal = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost');
+    if (!isLocal && subdomain) {
+      window.location.href =
+        payload.adminUrl || `https://${subdomain}.mahagp.in/admin`;
+    } else {
+      router.push('/admin');
+    }
+  };
+
+  const loginWithCredentials = async (payload: {
+    credentials?: { username: string; password: string };
   }) => {
     const username = payload.credentials?.username;
     const password = payload.credentials?.password;
-    const subdomain = payload.subdomain || formData.subdomain;
     if (!username || !password) {
       toast.error('क्रेडेन्शियल्स उपलब्ध नाहीत. कृपया स्वतः लॉगिन करा.');
       return false;
     }
 
+    const login = await signIn('credentials', {
+      username,
+      password,
+      redirect: false,
+    });
+    if (!login?.ok) {
+      toast.error('लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.');
+      return false;
+    }
+    return true;
+  };
+
+  const openAdminAccount = async (payload: {
+    subdomain?: string;
+    credentials?: { username: string; password: string };
+    adminUrl?: string;
+    mode?: 'create' | 'update';
+    hasWebsiteContent?: boolean;
+    skipContentPrompt?: boolean;
+  }) => {
+    const updateMode = payload.mode === 'update' || mode === 'update';
+    const hasContent =
+      payload.hasWebsiteContent === true || submissionData?.hasWebsiteContent === true;
+
+    // For account updates with existing website data, ask keep vs reset first
+    if (!payload.skipContentPrompt && updateMode && hasContent) {
+      setShowContentChoiceModal(true);
+      return false;
+    }
+
     setIsOpeningAccount(true);
     try {
-      const login = await signIn('credentials', {
-        username,
-        password,
-        redirect: false,
-      });
-      if (!login?.ok) {
-        toast.error('लॉगिन अयशस्वी. कृपया क्रेडेन्शियल्सने स्वतः लॉगिन करा.');
-        return false;
-      }
-
-      toast.success('आपले खाते उघडत आहे...');
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      const isLocal = host === 'localhost' || host === '127.0.0.1';
-      if (!isLocal && subdomain) {
-        // Shared cookie domain (.mahagp.in) keeps this session on the village host
-        window.location.href =
-          payload.adminUrl || `https://${subdomain}.mahagp.in/admin`;
-      } else {
-        router.push('/admin');
-      }
+      const ok = await loginWithCredentials(payload);
+      if (!ok) return false;
+      redirectToAdmin(payload);
       return true;
     } catch {
       toast.error('खाते उघडता आले नाही');
       return false;
     } finally {
       setIsOpeningAccount(false);
+    }
+  };
+
+  const handleKeepExistingContent = async () => {
+    if (!submissionData) return;
+    setIsApplyingContentChoice(true);
+    try {
+      const ok = await loginWithCredentials(submissionData);
+      if (!ok) return;
+      setShowContentChoiceModal(false);
+      toast.success('मागील माहिती जशी आहे तशी ठेवली');
+      redirectToAdmin(submissionData);
+    } catch {
+      toast.error('खाते उघडता आले नाही');
+    } finally {
+      setIsApplyingContentChoice(false);
+    }
+  };
+
+  const handleResetToDefaultContent = async () => {
+    if (!submissionData) return;
+    setIsApplyingContentChoice(true);
+    try {
+      const ok = await loginWithCredentials(submissionData);
+      if (!ok) return;
+
+      const resetRes = await fetch('/api/admin/website-content/reset', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!resetRes.ok) {
+        const err = await resetRes.json().catch(() => ({}));
+        toast.error(err.error || 'डीफॉल्ट रीसेट अयशस्वी. मागील माहिती जशी आहे तशी ठेवली.');
+        setShowContentChoiceModal(false);
+        redirectToAdmin(submissionData);
+        return;
+      }
+
+      setShowContentChoiceModal(false);
+      toast.success('माहिती डीफॉल्ट टेम्प्लेटवर रीसेट झाली');
+      redirectToAdmin(submissionData);
+    } catch {
+      toast.error('रीसेट / लॉगिन अयशस्वी');
+    } finally {
+      setIsApplyingContentChoice(false);
     }
   };
 
@@ -645,18 +722,14 @@ export default function SubdomainRegisterPage() {
         return;
       }
 
-      setSubmissionData(result);
+      setSubmissionData({
+        ...result,
+        mode: result.mode || mode,
+        hasWebsiteContent: !!result.hasWebsiteContent,
+      });
       setStep('success');
       toast.success(result.message || 'यशस्वी!');
-
-      // Auto-login after final step (session cookie shared across *.mahagp.in)
-      if (result?.credentials?.username && result?.credentials?.password) {
-        await openAdminAccount({
-          subdomain: result.subdomain || formData.subdomain,
-          credentials: result.credentials,
-          adminUrl: result.adminUrl,
-        });
-      }
+      // Stay on success screen so user can take a screenshot, then open account via button
     } catch {
       toast.error('नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.');
     } finally {
@@ -1198,10 +1271,17 @@ export default function SubdomainRegisterPage() {
                     className="w-full sm:flex-1"
                     disabled={
                       isOpeningAccount ||
+                      isApplyingContentChoice ||
                       !submissionData.credentials?.username ||
                       !submissionData.credentials?.password
                     }
-                    onClick={() => void openAdminAccount(submissionData)}
+                    onClick={() =>
+                      void openAdminAccount({
+                        ...submissionData,
+                        mode: submissionData.mode || mode,
+                        hasWebsiteContent: submissionData.hasWebsiteContent,
+                      })
+                    }
                   >
                     {isOpeningAccount ? 'उघडत आहे...' : 'आपले खाते उघडा'}
                   </Button>
@@ -1237,6 +1317,63 @@ export default function SubdomainRegisterPage() {
           </div>
         )}
       </div>
+
+      {showContentChoiceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-lg relative">
+            <button
+              type="button"
+              className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+              disabled={isApplyingContentChoice}
+              onClick={() => setShowContentChoiceModal(false)}
+              aria-label="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <CardHeader>
+              <CardTitle>मागील माहिती काय करायची?</CardTitle>
+              <CardDescription className="text-base text-slate-700 leading-relaxed pt-1">
+                या सबडोमेनवर आधीची वेबसाइट माहिती आढळली आहे. खाते उघडण्यापूर्वी निवडा:
+                <br />
+                <strong>मागील माहिती ठेवायची</strong> की <strong>डीफॉल्ट टेम्प्लेटवर रीसेट करायचे</strong>?
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-3">
+                टीप: &quot;मागील माहिती ठेवा&quot; निवडल्यास जुनी माहिती हटवली जाणार नाही.
+                &quot;डीफॉल्ट रीसेट&quot; निवडल्यास सध्याची वेबसाइट माहिती काढून डीफॉल्ट टेम्प्लेट लागू होईल
+                (खाते / लॉगिन / सब्स्क्रिप्शन सुरक्षित राहतील).
+              </p>
+              <Button
+                type="button"
+                className="w-full"
+                disabled={isApplyingContentChoice}
+                onClick={() => void handleKeepExistingContent()}
+              >
+                {isApplyingContentChoice ? 'कृपया थांबा...' : 'मागील माहिती ठेवा'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border-red-200 text-red-700 hover:bg-red-50"
+                disabled={isApplyingContentChoice}
+                onClick={() => void handleResetToDefaultContent()}
+              >
+                {isApplyingContentChoice ? 'रीसेट होत आहे...' : 'डीफॉल्ट टेम्प्लेटवर रीसेट करा'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full"
+                disabled={isApplyingContentChoice}
+                onClick={() => setShowContentChoiceModal(false)}
+              >
+                रद्द करा
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {showOtpModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

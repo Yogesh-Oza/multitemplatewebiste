@@ -232,6 +232,7 @@ async function handleCreate(data: NonNullable<ReturnType<typeof validatePayload>
       password: adminPassword,
     },
     emailSent,
+    hasWebsiteContent: false,
   });
 }
 
@@ -366,6 +367,15 @@ async function handleUpdate(
     console.error('Email sending failed:', emailError);
   }
 
+  let hasWebsiteContent = false;
+  try {
+    const { subdomainHasWebsiteContent } = await import('@/lib/subdomain-website-content');
+    hasWebsiteContent = await subdomainHasWebsiteContent(prisma, existing.id);
+  } catch (contentCheckErr) {
+    console.error('Content existence check failed:', contentCheckErr);
+    hasWebsiteContent = true;
+  }
+
   return NextResponse.json({
     success: true,
     mode: 'update',
@@ -377,6 +387,7 @@ async function handleUpdate(
       password: adminPassword,
     },
     emailSent,
+    hasWebsiteContent,
   });
 }
 
