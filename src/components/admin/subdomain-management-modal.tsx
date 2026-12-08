@@ -28,6 +28,7 @@ interface Subdomain {
   subdomain: string;
   villageName: string;
   villageNameEn: string;
+  villageNameLocal?: string | null;
   contactPerson: string;
   email: string;
   phone: string;
@@ -206,7 +207,17 @@ export default function SubdomainManagementModal({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <Label className="text-sm font-medium text-gray-500">Village Name</Label>
+                    <Label className="text-sm font-medium text-gray-500">
+                      मूळ गाव / Original Village
+                    </Label>
+                    <p className="text-lg font-semibold">
+                      {subdomain.villageNameLocal?.trim() || '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <Label className="text-sm font-medium text-gray-500">
+                      घेतलेले गाव नाव / Taken Village
+                    </Label>
                     <p className="text-lg font-semibold">{subdomain.villageName}</p>
                     <p className="text-sm text-gray-500">{subdomain.villageNameEn}</p>
                   </div>

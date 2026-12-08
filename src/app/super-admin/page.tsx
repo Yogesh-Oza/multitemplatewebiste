@@ -150,6 +150,8 @@ interface Subdomain {
   subdomain: string;
   villageName: string;
   villageNameEn: string;
+  /** Official village selected from master list at registration */
+  villageNameLocal?: string | null;
   contactPerson: string;
   email: string;
   phone: string;
@@ -2168,7 +2170,8 @@ export default function SuperAdminPage() {
                       {canDelete ? <SATh className="w-10"> </SATh> : null}
                       <SATh>जिल्हा / District</SATh>
                       <SATh>तालुका / Sub-District</SATh>
-                      <SATh>गाव / Village</SATh>
+                      <SATh>मूळ गाव / Original Village</SATh>
+                      <SATh>घेतलेले गाव नाव / Taken Village</SATh>
                       <SATh>Subdomain</SATh>
                       <SATh>Contact</SATh>
                       <SATh>Status</SATh>
@@ -2202,6 +2205,12 @@ export default function SuperAdminPage() {
                             <span className="text-slate-800">
                               {subdomain.subDistrictName?.trim() || '—'}
                             </span>
+                          </SATd>
+                          <SATd>
+                            <p className="font-medium text-slate-900">
+                              {subdomain.villageNameLocal?.trim() || '—'}
+                            </p>
+                            <p className="text-xs text-slate-500">मूळ गाव</p>
                           </SATd>
                           <SATd>
                             <p className="font-medium text-slate-900">{subdomain.villageName}</p>
@@ -2290,7 +2299,7 @@ export default function SuperAdminPage() {
                     })}
                     {pagedSubdomains.length === 0 ? (
                       <SAEmptyRow
-                        colSpan={canDelete ? 8 : 7}
+                        colSpan={canDelete ? 11 : 10}
                         message="No subdomains found matching your criteria."
                       />
                     ) : null}
