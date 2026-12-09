@@ -151,6 +151,9 @@ export default function SubdomainRegisterPage() {
   // Refs so delayed availability checks always see the latest mode/subdomain
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  // True while an update (OTP/bypass) flow is in progress — blocks the live
+  // availability check, which would otherwise regenerate the update token
+  const updateFlowActiveRef = useRef(false);
   const [updateToken, setUpdateToken] = useState('');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [existsOnStep1, setExistsOnStep1] = useState(false);
@@ -303,6 +306,7 @@ export default function SubdomainRegisterPage() {
     setValidationErrors((prev) => ({ ...prev, [field]: '' }));
 
     if (field === 'subdomain') {
+      updateFlowActiveRef.current = false;
       setExistsOnStep1(false);
       setOtpRequired(false);
       setUpdateToken('');
@@ -453,6 +457,7 @@ export default function SubdomainRegisterPage() {
 
   const startUpdateFlow = async (subdomainOverride?: string) => {
     const subdomain = subdomainOverride ?? formData.subdomain;
+    updateFlowActiveRef.current = true;
     setIsCheckingStep(true);
     try {
       const res = await fetch('/api/subdomain/register/check', {
@@ -545,6 +550,10 @@ export default function SubdomainRegisterPage() {
     if (!validateDomain(formData.subdomain).valid) return;
 
     const timer = setTimeout(async () => {
+      // Never re-check while an update flow is active: for OTP-bypass subdomains
+      // each check call regenerates the update token and would invalidate the
+      // token the client already holds ("अवैध अपडेट टोकन").
+      if (updateFlowActiveRef.current || modeRef.current === 'update') return;
       try {
         const res = await fetch('/api/subdomain/register/check', {
           method: 'POST',
