@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { generateActivityLogsExcel } from '@/lib/activity-logs-excel-export';
+import { generateActivityLogsCsv } from '@/lib/activity-logs-csv-export';
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
     const action = searchParams.get('action');
     const model = searchParams.get('model');
     const subdomainId = searchParams.get('subdomainId');
+    const format = searchParams.get('format') === 'csv' ? 'csv' : 'excel';
 
     // Build where clause (same as GET route)
     const where: any = {};
@@ -96,9 +98,6 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Generate Excel file
-    const excelBuffer = await generateActivityLogsExcel(logs);
-
     // Generate filename with date range if applicable
     let filename = 'activity-logs';
     if (startDate || endDate) {
@@ -109,6 +108,21 @@ export async function GET(request: NextRequest) {
       filename += `-${new Date().toISOString().split('T')[0]}`;
     }
 
+    // Return CSV file as response
+    if (format === 'csv') {
+      const csv = generateActivityLogsCsv(logs);
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}.csv"`,
+        },
+      });
+    }
+
+    // Generate Excel file
+    const excelBuffer = await generateActivityLogsExcel(logs);
+
     // Return Excel file as response
     return new NextResponse(new Uint8Array(excelBuffer), {
       status: 200,
@@ -118,9 +132,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Error generating Excel export:', error);
+    console.error('Error generating activity logs export:', error);
     return NextResponse.json(
-      { error: 'Failed to generate Excel export' },
+      { error: 'Failed to generate activity logs export' },
       { status: 500 }
     );
   }

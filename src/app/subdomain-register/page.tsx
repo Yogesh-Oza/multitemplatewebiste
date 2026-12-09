@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -148,6 +148,9 @@ export default function SubdomainRegisterPage() {
   const router = useRouter();
   const [step, setStep] = useState<WizardStep>('location');
   const [mode, setMode] = useState<'create' | 'update'>('create');
+  // Refs so delayed availability checks always see the latest mode/subdomain
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [updateToken, setUpdateToken] = useState('');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [existsOnStep1, setExistsOnStep1] = useState(false);
@@ -181,6 +184,10 @@ export default function SubdomainRegisterPage() {
     name: string;
     nameMarathi: string;
   } | null>(null);
+  const [domainSuggestions, setDomainSuggestions] = useState<{
+    taken: Array<{ subdomain: string; villageName: string }>;
+  } | null>(null);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   const [formData, setFormData] = useState<SubdomainFormData>({
     subdomain: '',
@@ -199,6 +206,8 @@ export default function SubdomainRegisterPage() {
     villageNameLocal: '',
     password: DEFAULT_ADMIN_PASSWORD,
   });
+  const subdomainRef = useRef(formData.subdomain);
+  subdomainRef.current = formData.subdomain;
 
   const {
     districts,
@@ -270,8 +279,8 @@ export default function SubdomainRegisterPage() {
     setIsCheckingAvailability((prev) => ({ ...prev, [field]: true }));
     try {
       const exclude =
-        mode === 'update' && formData.subdomain
-          ? `&excludeSubdomain=${encodeURIComponent(formData.subdomain)}`
+        modeRef.current === 'update' && subdomainRef.current
+          ? `&excludeSubdomain=${encodeURIComponent(subdomainRef.current)}`
           : '';
       const response = await fetch(
         `/api/validate-subdomain?${field}=${encodeURIComponent(value)}${exclude}`
@@ -387,13 +396,13 @@ export default function SubdomainRegisterPage() {
     applyVillageNames(selectedVillage);
   };
 
-  const sendOtp = async () => {
+  const sendOtp = async (subdomainOverride?: string) => {
     setOtpSending(true);
     try {
       const res = await fetch('/api/subdomain/register/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subdomain: formData.subdomain }),
+        body: JSON.stringify({ subdomain: subdomainOverride ?? subdomainRef.current }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -421,7 +430,7 @@ export default function SubdomainRegisterPage() {
       const res = await fetch('/api/subdomain/register/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subdomain: formData.subdomain, otp: otp.trim() }),
+        body: JSON.stringify({ subdomain: subdomainRef.current, otp: otp.trim() }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -431,6 +440,7 @@ export default function SubdomainRegisterPage() {
       setUpdateToken(data.updateToken || '');
       setShowOtpModal(false);
       setOtp('');
+      setValidationErrors((prev) => ({ ...prev, email: '', phone: '' }));
       autofillVillageNamesFromSelection();
       setStep('details');
       toast.success('OTP यशस्वी!');
@@ -441,13 +451,14 @@ export default function SubdomainRegisterPage() {
     }
   };
 
-  const startUpdateFlow = async () => {
+  const startUpdateFlow = async (subdomainOverride?: string) => {
+    const subdomain = subdomainOverride ?? formData.subdomain;
     setIsCheckingStep(true);
     try {
       const res = await fetch('/api/subdomain/register/check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subdomain: formData.subdomain }),
+        body: JSON.stringify({ subdomain }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -458,11 +469,13 @@ export default function SubdomainRegisterPage() {
       setMode('update');
       if (data.maskedEmail) setMaskedEmail(data.maskedEmail);
       if (data.prefill) applyPrefill(data.prefill);
+      // Prefilled email/phone belong to this very subdomain — clear any stale errors
+      setValidationErrors((prev) => ({ ...prev, email: '', phone: '' }));
 
       if (data.otpRequired) {
         setOtpRequired(true);
         setShowOtpModal(true);
-        await sendOtp();
+        await sendOtp(subdomain);
         return;
       }
 
@@ -552,6 +565,59 @@ export default function SubdomainRegisterPage() {
 
     return () => clearTimeout(timer);
   }, [formData.subdomain, step]);
+
+  // Load available / already-taken domain suggestions once the village is selected
+  useEffect(() => {
+    if (
+      step !== 'location' ||
+      !formData.districtId ||
+      !formData.subDistrictId ||
+      !formData.villageId
+    ) {
+      setDomainSuggestions(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLoadingSuggestions(true);
+      try {
+        const params = new URLSearchParams({
+          villageId: formData.villageId,
+          villageNameEn: formData.villageNameEn,
+          villageNameLocal: formData.villageNameLocal,
+        });
+        const res = await fetch(`/api/subdomain/register/suggestions?${params.toString()}`);
+        if (res.ok && !cancelled) {
+          setDomainSuggestions(await res.json());
+        }
+      } catch {
+        // ignore network blips
+      } finally {
+        if (!cancelled) setLoadingSuggestions(false);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    step,
+    formData.districtId,
+    formData.subDistrictId,
+    formData.villageId,
+    formData.villageNameEn,
+    formData.villageNameLocal,
+  ]);
+
+  // Single-select: picking an available domain fills the field (new process);
+  // picking an already-taken domain starts the update (OTP) process automatically.
+  const selectSuggestedDomain = (name: string, isTaken: boolean) => {
+    if (formData.subdomain === name) return;
+    handleFieldChange('subdomain', name);
+    if (isTaken) {
+      void startUpdateFlow(name);
+    }
+  };
 
   const goNextFromDetails = () => {
     if (!formData.villageName.trim() || !formData.villageNameEn.trim()) {
@@ -907,15 +973,8 @@ export default function SubdomainRegisterPage() {
                             }
                           : null
                       );
-                      // Suggest subdomain from English village name when empty
-                      const suggested = english
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, '')
-                        .slice(0, 20);
-                      const nextSubdomain =
-                        !formData.subdomain && suggested.length >= 3
-                          ? suggested
-                          : formData.subdomain;
+                      // Leave the subdomain field blank — the user types their own
+                      // name or picks one from the suggestions list below.
                       setExistsOnStep1(false);
                       setFormData({
                         ...formData,
@@ -923,19 +982,8 @@ export default function SubdomainRegisterPage() {
                         villageNameLocal: hasDevanagari ? marathi : marathi || english,
                         villageName: hasDevanagari ? marathi : marathi || english,
                         villageNameEn: english,
-                        subdomain: nextSubdomain,
                       });
-                      if (nextSubdomain && nextSubdomain !== formData.subdomain) {
-                        const domainValidation = validateDomain(nextSubdomain);
-                        if (!domainValidation.valid) {
-                          setValidationErrors((prev) => ({
-                            ...prev,
-                            subdomain: domainValidation.message,
-                          }));
-                        } else {
-                          setValidationErrors((prev) => ({ ...prev, subdomain: '' }));
-                        }
-                      }
+                      setValidationErrors((prev) => ({ ...prev, subdomain: '' }));
                     }}
                     placeholder="गाव निवडा / Select Village"
                     loading={villageLoading.villages}
@@ -998,6 +1046,46 @@ export default function SubdomainRegisterPage() {
                   </p>
                 </div>
 
+                {formData.districtId &&
+                  formData.subDistrictId &&
+                  formData.villageId &&
+                  (loadingSuggestions || (domainSuggestions?.taken.length ?? 0) > 0) && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+                    <p className="text-sm font-medium text-slate-700">
+                      या गावासाठी नोंदणीकृत डोमेन / Registered domains for this village
+                    </p>
+                    {loadingSuggestions ? (
+                      <p className="text-sm text-slate-500">डोमेन तपासत आहे...</p>
+                    ) : domainSuggestions && domainSuggestions.taken.length > 0 ? (
+                      <div className="space-y-1.5">
+                        <p className="text-xs text-slate-500">
+                          निवडल्यास अपडेट प्रक्रिया (OTP) आपोआप सुरू होईल. नवीन डोमेनसाठी वर स्वतःचे नाव लिहा.
+                        </p>
+                        {domainSuggestions.taken.map((item) => (
+                          <label
+                            key={item.subdomain}
+                            className="flex cursor-pointer items-center gap-2 rounded-md border border-amber-100 bg-white px-3 py-2 text-sm hover:border-amber-300"
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded border-slate-300"
+                              checked={formData.subdomain === item.subdomain}
+                              onChange={() => selectSuggestedDomain(item.subdomain, true)}
+                              disabled={isCheckingStep}
+                            />
+                            <span className="font-mono text-slate-800">
+                              {item.subdomain}.mahagp.in
+                            </span>
+                            <Badge className="ml-auto bg-amber-100 text-amber-800 hover:bg-amber-100">
+                              नोंदणीकृत
+                            </Badge>
+                          </label>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+
                 {existsOnStep1 && (
                   <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
                     <p className="text-sm text-amber-900">
@@ -1008,7 +1096,7 @@ export default function SubdomainRegisterPage() {
                       type="button"
                       className="w-full bg-amber-600 hover:bg-amber-700"
                       disabled={isCheckingStep}
-                      onClick={startUpdateFlow}
+                      onClick={() => startUpdateFlow()}
                     >
                       {isCheckingStep ? 'तपासत आहे...' : 'ही डोमेन अपडेट करा'}
                     </Button>
@@ -1413,7 +1501,7 @@ export default function SubdomainRegisterPage() {
                   type="button"
                   variant="outline"
                   disabled={otpSending}
-                  onClick={sendOtp}
+                  onClick={() => sendOtp()}
                 >
                   {otpSending ? 'पाठवत आहे...' : 'OTP पुन्हा पाठवा'}
                 </Button>

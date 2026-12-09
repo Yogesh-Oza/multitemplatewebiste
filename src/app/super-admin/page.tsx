@@ -59,7 +59,6 @@ import { useVillageData } from '@/hooks/useVillageData';
 import { getSubscriptionStatus } from '@/lib/subscription-access';
 import {
   OVERVIEW_RANGE_OPTIONS,
-  isDateInOverviewRange,
   normalizeOverviewRange,
   type OverviewRangeKey,
 } from '@/lib/overview-range';
@@ -206,6 +205,11 @@ export default function SuperAdminPage() {
     return Number.isFinite(page) && page > 0 ? page : 1;
   });
   const [selectedSubdomainIds, setSelectedSubdomainIds] = useState<Set<string>>(new Set());
+  const [subdomainTotal, setSubdomainTotal] = useState(0);
+  const [matchingSubdomainIds, setMatchingSubdomainIds] = useState<string[]>([]);
+  // Full subdomain list for the admin-user modal dropdown (loaded on demand)
+  const [subdomainOptions, setSubdomainOptions] = useState<Subdomain[]>([]);
+  const [subdomainOptionsLoaded, setSubdomainOptionsLoaded] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   
   // Check if current user can delete (only full super_admin)
@@ -317,6 +321,7 @@ export default function SuperAdminPage() {
   const [villageSearchTerm, setVillageSearchTerm] = useState('');
   const locationFiltersHydratedRef = useRef(false);
   const skipNextUrlSyncRef = useRef(false);
+  const subdomainPageResetInitRef = useRef(false);
 
   const buildFilterParams = useCallback(
     (overrides?: {
@@ -586,17 +591,57 @@ export default function SuperAdminPage() {
   };
 
   const loadSubdomains = async (opts?: { silent?: boolean }) => {
-    if (!opts?.silent) setLoading(true);
+    const showSpinner = !opts?.silent && !subdomainsLoaded;
+    if (showSpinner) setLoading(true);
     try {
-      const res = await fetch('/api/super-admin/subdomains', { cache: 'no-store' });
+      const params = buildFilterParams();
+      params.set('page', String(subdomainPage));
+      params.set('limit', String(PAGE_SIZE));
+      params.set('sort', subdomainSortKey);
+      params.set('dir', subdomainSortDir);
+      params.set('range', overviewRange);
+      if (overviewRange === 'custom') {
+        if (customFrom) params.set('from', customFrom);
+        if (customTo) params.set('to', customTo);
+      }
+
+      const districtName =
+        districts.find((d) => d.id === selectedDistrictId)?.name || '';
+      const talukaName =
+        subDistricts.find((sd) => sd.id === selectedSubDistrictId)?.name || '';
+      const villageName =
+        villages.find((v) => v.id === selectedVillageId)?.name || '';
+      if (districtName) params.set('districtName', districtName);
+      if (talukaName) params.set('talukaName', talukaName);
+      if (villageName) params.set('villageName', villageName);
+
+      const res = await fetch(`/api/super-admin/subdomains?${params.toString()}`, {
+        cache: 'no-store',
+      });
       if (res.ok) {
-        setSubdomains(await res.json());
+        const data = await res.json();
+        setSubdomains(data.subdomains);
+        setSubdomainTotal(data.pagination?.total ?? 0);
+        setMatchingSubdomainIds(data.matchingIds ?? []);
         setSubdomainsLoaded(true);
       }
     } catch (error) {
       console.error('Error fetching subdomains:', error);
     } finally {
-      if (!opts?.silent) setLoading(false);
+      if (showSpinner) setLoading(false);
+    }
+  };
+
+  // Full list (unpaginated) for the admin-user modal's subdomain dropdown
+  const loadSubdomainOptions = async () => {
+    try {
+      const res = await fetch('/api/super-admin/subdomains', { cache: 'no-store' });
+      if (res.ok) {
+        setSubdomainOptions(await res.json());
+        setSubdomainOptionsLoaded(true);
+      }
+    } catch (error) {
+      console.error('Error fetching subdomain options:', error);
     }
   };
 
@@ -617,11 +662,6 @@ export default function SuperAdminPage() {
   useEffect(() => {
     if (activeTab === 'users') {
       if (!usersLoaded) loadUsers();
-      else setLoading(false);
-      return;
-    }
-    if (activeTab === 'subdomains') {
-      if (!subdomainsLoaded) loadSubdomains();
       else setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -714,84 +754,50 @@ export default function SuperAdminPage() {
   const selectedSubDistrictName = subDistricts.find(sd => sd.id === selectedSubDistrictId)?.name || '';
   const selectedVillageName = villages.find(v => v.id === selectedVillageId)?.name || '';
 
-  const filteredSubdomains = subdomains.filter(subdomain => {
-    const q = subdomainSearchTerm.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      subdomain.villageName.toLowerCase().includes(q) ||
-      subdomain.villageNameEn.toLowerCase().includes(q) ||
-      subdomain.subdomain.toLowerCase().includes(q) ||
-      subdomain.contactPerson.toLowerCase().includes(q) ||
-      subdomain.email.toLowerCase().includes(q) ||
-      (subdomain.phone || '').includes(q) ||
-      (subdomain.districtName || '').toLowerCase().includes(q) ||
-      (subdomain.subDistrictName || '').toLowerCase().includes(q);
+  // Fetch the current page of subdomains from the API whenever filters,
+  // sorting, or page change (server-side pagination).
+  useEffect(() => {
+    if (activeTab !== 'subdomains') return;
+    // Wait until location names resolve when IDs are selected
+    if (selectedDistrictId && !selectedDistrictName) return;
+    if (selectedSubDistrictId && !selectedSubDistrictName) return;
+    if (selectedVillageId && !selectedVillageName) return;
 
-    const matchesStatus =
-      subdomainStatusFilter === 'all' || subdomain.status === subdomainStatusFilter;
-
-    const subscriptionStatus = getSubscriptionStatus({
-      trialEndsAt: subdomain.trialEndsAt,
-      subscriptionEndsAt: subdomain.subscriptionEndsAt,
-      adminBlockedAt: subdomain.adminBlockedAt,
-    });
-    const matchesSubscription =
-      subscriptionFilter === 'all' || subscriptionStatus === subscriptionFilter;
-
-    const matchesOtpBypass =
-      otpBypassFilter === 'all' ||
-      (otpBypassFilter === 'enabled' && !!subdomain.otpBypassEnabled) ||
-      (otpBypassFilter === 'disabled' && !subdomain.otpBypassEnabled);
-
-    const sAny = subdomain as any;
-    const matchesDistrict =
-      !selectedDistrictName || (sAny.districtName || '') === selectedDistrictName;
-    const matchesSubDistrict =
-      !selectedSubDistrictName || (sAny.subDistrictName || '') === selectedSubDistrictName;
-    const matchesVillage =
-      !selectedVillageName ||
-      (sAny.villageNameLocal || '') === selectedVillageName ||
-      subdomain.villageName === selectedVillageName ||
-      subdomain.villageNameEn === selectedVillageName;
-
-    const matchesDate = isDateInOverviewRange(
-      subdomain.createdAt,
-      overviewRange,
-      customFrom,
-      customTo
-    );
-
-    return (
-      matchesSearch &&
-      matchesStatus &&
-      matchesSubscription &&
-      matchesOtpBypass &&
-      matchesDistrict &&
-      matchesSubDistrict &&
-      matchesVillage &&
-      matchesDate
-    );
-  });
-
-  const sortedSubdomains = useMemo(() => {
-    return [...filteredSubdomains].sort((a, b) => {
-      const dir = subdomainSortDir === 'asc' ? 1 : -1;
-      if (subdomainSortKey === 'createdAt') {
-        const aTime = new Date(a.createdAt).getTime();
-        const bTime = new Date(b.createdAt).getTime();
-        return (aTime - bTime) * dir;
-      }
-      const aVal = (a as any)[subdomainSortKey] || '';
-      const bVal = (b as any)[subdomainSortKey] || '';
-      return String(aVal).localeCompare(String(bVal)) * dir;
-    });
-  }, [filteredSubdomains, subdomainSortDir, subdomainSortKey]);
+    const timer = setTimeout(() => {
+      void loadSubdomains({ silent: subdomainsLoaded });
+    }, subdomainSearchTerm.trim() ? 350 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeTab,
+    subdomainSearchTerm,
+    subdomainStatusFilter,
+    subscriptionFilter,
+    otpBypassFilter,
+    selectedDistrictId,
+    selectedSubDistrictId,
+    selectedVillageId,
+    selectedDistrictName,
+    selectedSubDistrictName,
+    selectedVillageName,
+    overviewRange,
+    customFrom,
+    customTo,
+    subdomainSortKey,
+    subdomainSortDir,
+    subdomainPage,
+  ]);
 
   useEffect(() => {
     setUserPage(1);
   }, [userSearchTerm, userRoleFilter]);
 
   useEffect(() => {
+    // Skip the initial mount so a page hydrated from the URL is preserved
+    if (!subdomainPageResetInitRef.current) {
+      subdomainPageResetInitRef.current = true;
+      return;
+    }
     setSubdomainPage(1);
   }, [
     subdomainSearchTerm,
@@ -813,15 +819,10 @@ export default function SuperAdminPage() {
     return filteredUsers.slice(start, start + PAGE_SIZE);
   }, [filteredUsers, userPage]);
 
-  const pagedSubdomains = useMemo(() => {
-    const start = (subdomainPage - 1) * PAGE_SIZE;
-    return sortedSubdomains.slice(start, start + PAGE_SIZE);
-  }, [sortedSubdomains, subdomainPage]);
-
   // Modal handlers
   const openUserModal = (mode: 'view' | 'edit' | 'add', user: AdminUser | null = null) => {
-    if (!subdomainsLoaded) {
-      void loadSubdomains({ silent: true });
+    if (!subdomainOptionsLoaded) {
+      void loadSubdomainOptions();
     }
     setUserModal({ isOpen: true, mode, user });
   };
@@ -848,6 +849,9 @@ export default function SuperAdminPage() {
     setOverviewLoaded(false);
     setSubdomainsLoaded(false);
     setSelectedSubdomainIds(new Set());
+    if (subdomainOptionsLoaded) {
+      void loadSubdomainOptions();
+    }
     refreshLists();
   };
 
@@ -861,7 +865,7 @@ export default function SuperAdminPage() {
   };
 
   const toggleSelectAllFiltered = () => {
-    const allIds = sortedSubdomains.map((s) => s.id);
+    const allIds = matchingSubdomainIds;
     const allSelected = allIds.length > 0 && allIds.every((id) => selectedSubdomainIds.has(id));
     if (allSelected) {
       setSelectedSubdomainIds(new Set());
@@ -871,7 +875,7 @@ export default function SuperAdminPage() {
   };
 
   const toggleSelectPage = () => {
-    const pageIds = pagedSubdomains.map((s) => s.id);
+    const pageIds = subdomains.map((s) => s.id);
     const allPageSelected =
       pageIds.length > 0 && pageIds.every((id) => selectedSubdomainIds.has(id));
     setSelectedSubdomainIds((prev) => {
@@ -1017,7 +1021,7 @@ export default function SuperAdminPage() {
             activeTab === 'users'
               ? `${filteredUsers.length} users matching filters`
               : activeTab === 'subdomains'
-                ? `${sortedSubdomains.length} subdomains matching filters`
+                ? `${subdomainTotal} subdomains matching filters`
                 : 'Platform + revenue overview (click charts to open filtered subdomains)'
           }
           actions={
@@ -2074,8 +2078,8 @@ export default function SuperAdminPage() {
                         type="checkbox"
                         className="h-4 w-4 rounded border-slate-300"
                         checked={
-                          pagedSubdomains.length > 0 &&
-                          pagedSubdomains.every((s) => selectedSubdomainIds.has(s.id))
+                          subdomains.length > 0 &&
+                          subdomains.every((s) => selectedSubdomainIds.has(s.id))
                         }
                         onChange={toggleSelectPage}
                       />
@@ -2087,10 +2091,10 @@ export default function SuperAdminPage() {
                       size="sm"
                       onClick={toggleSelectAllFiltered}
                     >
-                      {sortedSubdomains.length > 0 &&
-                      sortedSubdomains.every((s) => selectedSubdomainIds.has(s.id))
+                      {matchingSubdomainIds.length > 0 &&
+                      matchingSubdomainIds.every((id) => selectedSubdomainIds.has(id))
                         ? 'Clear all'
-                        : `Select all ${sortedSubdomains.length}`}
+                        : `Select all ${matchingSubdomainIds.length}`}
                     </Button>
                     <span className="font-medium text-slate-800">
                       {selectedSubdomainIds.size} selected
@@ -2181,7 +2185,7 @@ export default function SuperAdminPage() {
                     </tr>
                   </SAThead>
                   <tbody>
-                    {pagedSubdomains.map((subdomain) => {
+                    {subdomains.map((subdomain) => {
                       const subBadge = getSubscriptionBadge(subdomain);
                       return (
                         <SATr key={subdomain.id}>
@@ -2217,9 +2221,15 @@ export default function SuperAdminPage() {
                             <p className="text-xs text-slate-500">{subdomain.villageNameEn}</p>
                           </SATd>
                           <SATd>
-                            <span className="font-mono text-sky-700">
+                            <a
+                              href={`https://${subdomain.subdomain}.mahagp.in`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-mono text-sky-700 hover:text-sky-900 hover:underline"
+                              title="Open website in a new tab"
+                            >
                               {subdomain.subdomain}.mahagp.in
-                            </span>
+                            </a>
                           </SATd>
                           <SATd>
                             <p className="text-slate-800">{subdomain.contactPerson}</p>
@@ -2297,7 +2307,7 @@ export default function SuperAdminPage() {
                         </SATr>
                       );
                     })}
-                    {pagedSubdomains.length === 0 ? (
+                    {subdomains.length === 0 ? (
                       <SAEmptyRow
                         colSpan={canDelete ? 11 : 10}
                         message="No subdomains found matching your criteria."
@@ -2309,7 +2319,7 @@ export default function SuperAdminPage() {
               <SuperAdminPagination
                 page={subdomainPage}
                 pageSize={PAGE_SIZE}
-                total={sortedSubdomains.length}
+                total={subdomainTotal}
                 onPageChange={setSubdomainPage}
               />
           </div>
@@ -2322,7 +2332,7 @@ export default function SuperAdminPage() {
         mode={userModal.mode}
         user={userModal.user}
         onUserUpdated={handleUserUpdated}
-        subdomains={subdomains.map(s => ({
+        subdomains={subdomainOptions.map(s => ({
           id: s.id,
           subdomain: s.subdomain,
           villageName: s.villageName,

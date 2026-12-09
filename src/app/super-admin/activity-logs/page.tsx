@@ -80,7 +80,7 @@ const MODEL_TYPES = [
 export default function ActivityLogsPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<'excel' | 'csv' | null>(null);
   const [pagination, setPagination] = useState<PaginationInfo>({
     total: 0,
     page: 1,
@@ -174,10 +174,11 @@ export default function ActivityLogsPage() {
     fetchLogs(1);
   }, [fetchLogs]);
 
-  const handleExport = async () => {
-    setDownloading(true);
+  const handleExport = async (format: 'excel' | 'csv') => {
+    setDownloading(format);
     try {
       const params = new URLSearchParams();
+      params.set('format', format);
 
       if (startDate) params.set('startDate', startDate);
       if (endDate) params.set('endDate', endDate);
@@ -203,17 +204,20 @@ export default function ActivityLogsPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `activity-logs-${new Date().toISOString().split('T')[0]}.xlsx`;
+      const extension = format === 'csv' ? 'csv' : 'xlsx';
+      a.download = `activity-logs-${new Date().toISOString().split('T')[0]}.${extension}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
-      toast.success('Excel file downloaded successfully');
+      toast.success(
+        format === 'csv' ? 'CSV file downloaded successfully' : 'Excel file downloaded successfully'
+      );
     } catch (error) {
       console.error('Error exporting logs:', error);
       toast.error('Failed to export activity logs');
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   };
 
@@ -269,10 +273,20 @@ export default function ActivityLogsPage() {
         title="Activity Logs"
         description={`Showing ${logs.length} of ${pagination.total} logs`}
         actions={
-          <Button onClick={handleExport} disabled={downloading}>
-            <Download className="mr-2 h-4 w-4" />
-            {downloading ? 'Exporting...' : 'Export to Excel'}
-          </Button>
+          <>
+            <Button onClick={() => handleExport('excel')} disabled={downloading !== null}>
+              <Download className="mr-2 h-4 w-4" />
+              {downloading === 'excel' ? 'Exporting...' : 'Export to Excel'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => handleExport('csv')}
+              disabled={downloading !== null}
+            >
+              <Download className="mr-2 h-4 w-4" />
+              {downloading === 'csv' ? 'Exporting...' : 'Export to CSV'}
+            </Button>
+          </>
         }
       />
 
