@@ -21,9 +21,11 @@ function getSubdomainFromHostname(hostname: string): string | null {
 }
 
 const isProd = process.env.NODE_ENV === 'production';
+// Note: Chromium does not share Domain=.localhost cookies across subdomains,
+// so dev keeps host-only cookies; cross-host login uses /api/auth/local-handoff.
 const cookieDomain =
   process.env.NEXTAUTH_COOKIE_DOMAIN ||
-  (isProd ? '.mahagp.in' : '.localhost');
+  (isProd ? '.mahagp.in' : undefined);
 const useSecureCookies =
   isProd || (process.env.NEXTAUTH_URL || '').startsWith('https://');
 

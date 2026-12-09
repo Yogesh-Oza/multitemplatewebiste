@@ -652,7 +652,7 @@ export default function SubdomainRegisterPage() {
     setStep('password');
   };
 
-  const redirectToAdmin = (payload: {
+  const redirectToAdmin = async (payload: {
     subdomain?: string;
     adminUrl?: string;
   }) => {
@@ -663,14 +663,33 @@ export default function SubdomainRegisterPage() {
     if (!isLocal && subdomain) {
       window.location.href =
         payload.adminUrl || `https://${subdomain}.mahagp.in/admin`;
-    } else if (subdomain) {
-      // Local dev: browsers resolve *.localhost to 127.0.0.1 and the middleware
-      // maps it to the subdomain site; the session cookie is shared on .localhost
-      const port = window.location.port ? `:${window.location.port}` : '';
-      window.location.href = `http://${subdomain}.localhost${port}/admin`;
-    } else {
-      router.push('/admin');
+      return;
     }
+    if (subdomain) {
+      // Local dev: browsers resolve *.localhost to 127.0.0.1 and the middleware
+      // maps it to the subdomain site. Chromium won't share the session cookie
+      // across *.localhost, so hand the session off to the target host.
+      const port = window.location.port ? `:${window.location.port}` : '';
+      const targetBase = `http://${subdomain}.localhost${port}`;
+      try {
+        const res = await fetch('/api/auth/local-handoff', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (res.ok) {
+          const { token } = await res.json();
+          window.location.href = `${targetBase}/api/auth/local-handoff?token=${encodeURIComponent(
+            token
+          )}&callbackUrl=${encodeURIComponent('/admin')}`;
+          return;
+        }
+      } catch {
+        // fall through to plain redirect
+      }
+      window.location.href = `${targetBase}/admin`;
+      return;
+    }
+    router.push('/admin');
   };
 
   const loginWithCredentials = async (payload: {
