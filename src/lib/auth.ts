@@ -23,7 +23,7 @@ function getSubdomainFromHostname(hostname: string): string | null {
 const isProd = process.env.NODE_ENV === 'production';
 const cookieDomain =
   process.env.NEXTAUTH_COOKIE_DOMAIN ||
-  (isProd ? '.mahagp.in' : undefined);
+  (isProd ? '.mahagp.in' : '.localhost');
 const useSecureCookies =
   isProd || (process.env.NEXTAUTH_URL || '').startsWith('https://');
 
@@ -32,7 +32,8 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: '/admin-login',
   },
-  // Share session across *.mahagp.in so register → subdomain /admin stays logged in
+  // Share session across *.mahagp.in (prod) / *.localhost (dev) so
+  // register → subdomain /admin stays logged in
   cookies: cookieDomain
     ? {
         sessionToken: {

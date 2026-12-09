@@ -654,6 +654,11 @@ export default function SubdomainRegisterPage() {
     if (!isLocal && subdomain) {
       window.location.href =
         payload.adminUrl || `https://${subdomain}.mahagp.in/admin`;
+    } else if (subdomain) {
+      // Local dev: browsers resolve *.localhost to 127.0.0.1 and the middleware
+      // maps it to the subdomain site; the session cookie is shared on .localhost
+      const port = window.location.port ? `:${window.location.port}` : '';
+      window.location.href = `http://${subdomain}.localhost${port}/admin`;
     } else {
       router.push('/admin');
     }
