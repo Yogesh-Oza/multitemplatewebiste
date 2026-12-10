@@ -4,18 +4,19 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-export function LoginRedirect() {
+export function LoginRedirect({ disableAutoRedirect = false }: { disableAutoRedirect?: boolean }) {
   const { data: session, status } = useSession();
   const router = useRouter();
 
   useEffect(() => {
     if (status === 'loading') return; // Still loading
+    if (disableAutoRedirect) return; // e.g. subdomain mismatch — show the login form instead
 
     if (session) {
       // User is already logged in, redirect to admin dashboard
       router.push('/admin');
     }
-  }, [session, status, router]);
+  }, [session, status, router, disableAutoRedirect]);
 
   // Don't render anything while checking authentication
   if (status === 'loading') {

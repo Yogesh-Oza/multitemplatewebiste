@@ -60,9 +60,9 @@ export async function middleware(request: NextRequest) {
       
       // Check if the authenticated user belongs to this subdomain
       const userSubdomainId = (token as any).subdomainId;
-      if (!userSubdomainId) {
-        console.log('User has no subdomain association');
-        // User doesn't have a subdomain association, redirect to login with error
+      const userSubdomain = (token as any).subdomain;
+      if (!userSubdomainId || (userSubdomain && userSubdomain !== subdomain)) {
+        // User has no subdomain association or belongs to a different village
         const url = request.nextUrl.clone();
         url.pathname = '/admin-login';
         url.searchParams.set('error', 'subdomain_mismatch');

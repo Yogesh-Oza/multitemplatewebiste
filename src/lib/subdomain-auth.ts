@@ -32,9 +32,10 @@ export async function validateSubdomainAccess() {
   // If this is a subdomain request, validate that the user belongs to this subdomain
   if (subdomain && subdomain !== 'www' && subdomain !== 'mahagp') {
     const userSubdomainId = (session.user as any)?.subdomainId;
-    
-    if (!userSubdomainId) {
-      // User doesn't have a subdomain association, redirect to login with error
+    const userSubdomain = (session.user as any)?.subdomain;
+
+    if (!userSubdomainId || (userSubdomain && userSubdomain !== subdomain)) {
+      // No subdomain association or logged in as a different village
       redirect('/admin-login?error=subdomain_mismatch');
     }
 
