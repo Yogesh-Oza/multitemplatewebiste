@@ -331,6 +331,12 @@ export async function seedAllGrSectionDefaultsForSubdomain(
   } = await import('@/lib/default-village-content-section1314');
   await seedSection13DefaultsForSubdomain(prisma, s);
   await seedSection14DefaultsForSubdomain(prisma, s);
+  const {
+    seedSection15DefaultsForSubdomain,
+    seedSection16DefaultsForSubdomain,
+  } = await import('@/lib/default-village-content-section1516');
+  await seedSection15DefaultsForSubdomain(prisma, s);
+  await seedSection16DefaultsForSubdomain(prisma, s);
 }
 
 /**

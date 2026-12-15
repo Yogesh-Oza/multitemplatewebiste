@@ -18,6 +18,7 @@ import { handleSection78Resources } from '@/lib/default-village-content-section7
 import { handleSection910Resources } from '@/lib/default-village-content-section910-api';
 import { handleSection1112Resources } from '@/lib/default-village-content-section1112-api';
 import { handleSection1314Resources } from '@/lib/default-village-content-section1314-api';
+import { handleSection1516Resources } from '@/lib/default-village-content-section1516-api';
 import {
   getOrCreateSection3,
   getOrCreateSection4,
@@ -42,6 +43,10 @@ import {
   getOrCreateSection13,
   getOrCreateSection14,
 } from '@/lib/default-village-content-section1314';
+import {
+  getOrCreateSection15,
+  getOrCreateSection16,
+} from '@/lib/default-village-content-section1516';
 
 async function requireViewer() {
   const session = await getServerSession(authOptions);
@@ -144,6 +149,8 @@ async function handle(
     const section12 = await getOrCreateSection12(prisma);
     const section13 = await getOrCreateSection13(prisma);
     const section14 = await getOrCreateSection14(prisma);
+    const section15 = await getOrCreateSection15(prisma);
+    const section16 = await getOrCreateSection16(prisma);
     const tracker = buildDefaultContentTracker(template, {
       section3: section3.payload,
       section4: section4.payload,
@@ -157,6 +164,8 @@ async function handle(
       section12: section12.payload,
       section13: section13.payload,
       section14: section14.payload,
+      section15: section15.payload,
+      section16: section16.payload,
     });
     const sectionId = new URL(request.url).searchParams.get('sectionId');
     if (sectionId) {
@@ -642,6 +651,16 @@ async function handle(
     requireEditor,
   });
   if (section1314) return section1314;
+
+  const section1516 = await handleSection1516Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section1516) return section1516;
 
   return NextResponse.json({ error: `Unknown resource: ${path}` }, { status: 404 });
 }

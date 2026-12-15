@@ -157,13 +157,26 @@ export function ContactSection() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    if (!formData.name.trim() || !formData.mobile.trim() || !formData.message.trim()) {
+      toast.error('सर्व आवश्यक माहिती भरा');
+      return;
+    }
     try {
-      // Here you would typically send the form data to an API
-      console.log('Form submitted:', formData);
+      const response = await fetch('/api/complaints', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'suggestion',
+          subject: 'संपर्क पृष्ठ फीडबॅक',
+          description: formData.message,
+          citizenName: formData.name,
+          phone: formData.mobile,
+        }),
+      });
+      if (!response.ok) throw new Error('submit failed');
       toast.success('तुमचा संदेश पाठवला गेला!');
       setFormData({ name: '', mobile: '', message: '' });
-    } catch (error) {
+    } catch {
       toast.error('संदेश पाठवताना त्रुटी आली');
     }
   };
@@ -258,7 +271,7 @@ export function ContactSection() {
       </section>
 
       {/* Contact Cards Section */}
-      <section className="py-16 bg-white">
+      <section id="office-contact" className="py-16 bg-white scroll-mt-24">
         <div className="container">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -543,6 +556,8 @@ export function ContactSection() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
             {/* Contact Form */}
             <motion.div
+              id="contact-feedback"
+              className="scroll-mt-24"
               initial={{ opacity: 0, x: -30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
@@ -612,6 +627,8 @@ export function ContactSection() {
 
             {/* Map */}
             <motion.div
+              id="office-map"
+              className="scroll-mt-24"
               initial={{ opacity: 0, x: 30 }}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}

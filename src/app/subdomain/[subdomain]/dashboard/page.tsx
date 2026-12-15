@@ -172,7 +172,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
   return (
     <SubdomainValidator subdomain={subdomain}>
       <div className="min-h-screen bg-gray-50">
-        <div className="bg-gradient-to-r from-green-600 to-teal-700 py-16 text-white">
+        <div id="realtime" className="bg-gradient-to-r from-green-600 to-teal-700 py-16 text-white scroll-mt-24">
           <div className="container">
             <div className="text-center">
               <h1 className="mb-4 text-4xl font-bold">{overviewDisplay.title || 'माझे गाव, माझी प्रगती'}</h1>
@@ -188,7 +188,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
         </div>
 
         <div className="container py-8">
-          <div className="mb-12">
+          <div id="kpis" className="mb-12 scroll-mt-24">
             <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900">
               <BarChart3 className="h-6 w-6 text-green-600" />
               मुख्य निर्देशक (Key Performance Indicators)
@@ -219,7 +219,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
             </div>
           </div>
 
-          <div className="mb-12">
+          <div id="grievance-trees" className="mb-12 scroll-mt-24">
             <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900">
               <PieChart className="h-6 w-6 text-blue-600" />
               प्रगती निर्देशक (Progress Indicators)
@@ -286,7 +286,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
             </div>
           </div>
 
-          <div className="mb-12">
+          <div id="ward-graph" className="mb-12 scroll-mt-24">
             <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900">
               <BarChart3 className="h-6 w-6 text-purple-600" />
               वॉर्डनिहाय तुलना (Ward-wise Comparison)
@@ -352,7 +352,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
             </div>
           </div>
 
-          <div className="mb-12">
+          <div id="top5" className="mb-12 scroll-mt-24">
             <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-900">
               <Award className="h-6 w-6 text-yellow-600" />
               वर्षातील टॉप ५ उपलब्धी (Top 5 Achievements of the Year)

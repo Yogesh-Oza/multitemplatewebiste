@@ -58,6 +58,10 @@ export type GrEditorKey =
   | 'grievance-inbox'
   | 'helpline-contacts'
   | 'environment-sustainability'
+  | 'contact-collaboration'
+  | 'departments-list'
+  | 'volunteer-contacts'
+  | 'dashboard-metrics'
   | 'admin-link'
   | 'none';
 
@@ -1367,8 +1371,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Office Contact',
         helpMr: 'ग्रामपंचायत कार्यालयाचे संपर्क तपशील भरा.',
         sitemapLine: 'ग्रामपंचायत कार्यालयाचे संपर्क तपशील',
-        editor: 'admin-link',
-        adminHref: '/admin/contact',
+        editor: 'contact-collaboration',
         publicPath: '/contact',
         anchor: 'office-contact',
         models: ['Contact', 'OfficeDetails'],
@@ -1380,8 +1383,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Office Location Map',
         helpMr: 'कार्यालयाचा नकाशा / पिन सेट करा.',
         sitemapLine: 'कार्यालयाचे स्थान नकाशा',
-        editor: 'admin-link',
-        adminHref: '/admin/contact',
+        editor: 'contact-collaboration',
         publicPath: '/contact',
         anchor: 'office-map',
         models: ['MapSettings'],
@@ -1393,8 +1395,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Feedback Form',
         helpMr: 'संपर्क पृष्ठावरील फीडबॅक फॉर्म.',
         sitemapLine: 'फीडबॅक फॉर्म',
-        editor: 'admin-link',
-        adminHref: '/admin/feedback',
+        editor: 'grievance-inbox',
         publicPath: '/contact',
         anchor: 'contact-feedback',
         models: ['Complaint'],
@@ -1406,8 +1407,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Partners',
         helpMr: 'भागीदार NGO, CSR दाते आणि शासकीय विभागांची यादी.',
         sitemapLine: 'भागीदार NGO, CSR दाते आणि शासकीय विभाग',
-        editor: 'admin-link',
-        adminHref: '/admin/departments',
+        editor: 'departments-list',
         publicPath: '/contact',
         anchor: 'partners',
         models: ['Department'],
@@ -1419,8 +1419,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Become a Volunteer',
         helpMr: 'युवक व संस्थांसाठी सहभाग फॉर्म.',
         sitemapLine: '“स्वयंसेवक बना” सहभाग फॉर्म',
-        editor: 'admin-link',
-        adminHref: '/admin/contact',
+        editor: 'volunteer-contacts',
         publicPath: '/contact',
         anchor: 'volunteer',
         models: ['Contact'],
@@ -1442,8 +1441,7 @@ export const GR_SECTIONS: GrSection[] = [
         helpMr: 'लोकसंख्या, साक्षरता, स्वच्छता, नळजोडणी, वीज, लाभार्थी, निधी वापर %.',
         sitemapLine:
           'लोकसंख्या | साक्षरता | स्वच्छता | नळजोडणी | वीज | योजना लाभार्थी | ग्रामनिधी वापर %',
-        editor: 'admin-link',
-        adminHref: '/admin/dashboard-metrics',
+        editor: 'dashboard-metrics',
         publicPath: '/dashboard',
         anchor: 'kpis',
         models: ['DashboardKpiMetric', 'DashboardMetric'],
@@ -1455,8 +1453,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Grievance & Trees KPI',
         helpMr: 'तक्रार निराकरण आणि वृक्षारोपण निर्देशक.',
         sitemapLine: 'तक्रारींचे निराकरण | वृक्षारोपण',
-        editor: 'admin-link',
-        adminHref: '/admin/dashboard-metrics',
+        editor: 'dashboard-metrics',
         publicPath: '/dashboard',
         anchor: 'grievance-trees',
         models: ['DashboardProgressIndicator'],
@@ -1468,8 +1465,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Real-time Dashboard',
         helpMr: 'लाइव्ह डॅशबोर्ड मेट्रिक्स व्यवस्थापित करा.',
         sitemapLine: 'रीअल-टाइम डॅशबोर्ड',
-        editor: 'admin-link',
-        adminHref: '/admin/dashboard-metrics',
+        editor: 'dashboard-metrics',
         publicPath: '/dashboard',
         anchor: 'realtime',
         models: ['DashboardOverview'],
@@ -1481,8 +1477,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Ward-wise Comparison',
         helpMr: 'प्रभागनिहाय तुलनात्मक आलेख डेटा.',
         sitemapLine: 'वॉर्डनिहाय तुलनात्मक ग्राफ',
-        editor: 'admin-link',
-        adminHref: '/admin/dashboard-metrics',
+        editor: 'dashboard-metrics',
         publicPath: '/dashboard',
         anchor: 'ward-graph',
         models: ['DashboardWardComparison'],
@@ -1494,8 +1489,7 @@ export const GR_SECTIONS: GrSection[] = [
         titleEn: 'Top 5 Achievements',
         helpMr: 'वर्षातील टॉप ५ उपलब्धी झलक.',
         sitemapLine: '“वर्षातील टॉप ५ उपलब्धी” झलक',
-        editor: 'admin-link',
-        adminHref: '/admin/dashboard-metrics',
+        editor: 'dashboard-metrics',
         publicPath: '/dashboard',
         anchor: 'top5',
         models: ['DashboardAchievement'],

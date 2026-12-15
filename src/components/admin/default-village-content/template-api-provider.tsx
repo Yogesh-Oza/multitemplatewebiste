@@ -81,6 +81,19 @@ const REMAP_PREFIXES = [
   '/api/adopted-trees',
   '/api/environment-events',
   '/api/environment-contact',
+  // Section 15–16
+  '/api/office-details',
+  '/api/map-settings',
+  '/api/team-members',
+  '/api/departments',
+  '/api/volunteer-contacts',
+  '/api/dashboard/overview',
+  '/api/dashboard/kpis',
+  '/api/dashboard/progress',
+  '/api/dashboard/wards',
+  '/api/dashboard/achievements',
+  '/api/dashboard/content-stats',
+  '/api/dashboard/activities',
 ];
 
 function remapUrl(raw: string): string {

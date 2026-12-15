@@ -24,6 +24,10 @@ import type {
   Section13Payload,
   Section14Payload,
 } from '@/lib/default-village-content-section1314';
+import type {
+  Section15Payload,
+  Section16Payload,
+} from '@/lib/default-village-content-section1516';
 
 /** Sections with Super Admin JSON template remapping */
 const TEMPLATE_EDITABLE_SECTION_IDS = new Set([
@@ -40,6 +44,8 @@ const TEMPLATE_EDITABLE_SECTION_IDS = new Set([
   'grievance',
   'environment',
   'gallery',
+  'contact',
+  'dashboard',
 ]);
 
 function isFilledHome(subId: string, t: Section1DefaultTemplate): boolean {
@@ -343,6 +349,46 @@ function isFilledSection14(
   }
 }
 
+function isFilledSection15(subId: string, t: Section15Payload): boolean {
+  switch (subId) {
+    case 'office-contact':
+      return !!(
+        String(t.officeDetails.address || '').trim() ||
+        String(t.officeDetails.phone || '').trim() ||
+        t.teamMembers.length > 0
+      );
+    case 'office-map':
+      return !!String(t.mapSettings.embedUrl || '').trim();
+    case 'contact-feedback':
+      return !!t.feedbackConfig?.portalEnabled;
+    case 'partners':
+      return t.departments.length > 0;
+    case 'become-volunteer':
+      return t.volunteers.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection16(subId: string, t: Section16Payload): boolean {
+  switch (subId) {
+    case 'dashboard-kpis':
+      return t.kpis.length > 0;
+    case 'grievance-trees-kpi':
+      return t.progressIndicators.length > 0;
+    case 'realtime-dashboard':
+      return !!(
+        String(t.overview.title || '').trim() || String(t.overview.subtitle || '').trim()
+      );
+    case 'ward-comparison':
+      return t.wards.length > 0;
+    case 'top5-achievements':
+      return t.achievements.length > 0;
+    default:
+      return false;
+  }
+}
+
 function buildSectionTracker(
   section: (typeof GR_SECTIONS)[number],
   filledFn: (subId: string) => boolean
@@ -400,6 +446,8 @@ export function buildDefaultContentTracker(
     section12?: Section12Payload;
     section13?: Section13Payload;
     section14?: Section14Payload;
+    section15?: Section15Payload;
+    section16?: Section16Payload;
   }
 ) {
   return {
@@ -487,6 +535,18 @@ export function buildDefaultContentTracker(
             extras.section9?.gallery,
             extras.section3?.beforeAfter
           )
+        );
+      }
+
+      if (section.id === 'contact' && extras?.section15) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection15(subId, extras.section15!)
+        );
+      }
+
+      if (section.id === 'dashboard' && extras?.section16) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection16(subId, extras.section16!)
         );
       }
 

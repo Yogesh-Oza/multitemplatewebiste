@@ -26,6 +26,8 @@ const TEMPLATE_SECTION_IDS = new Set([
   'grievance',
   'environment',
   'gallery',
+  'contact',
+  'dashboard',
 ]);
 
 export default function DefaultVillageSubsectionFormPage() {

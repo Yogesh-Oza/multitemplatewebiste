@@ -60,6 +60,10 @@ import { EmploymentEntriesAdmin } from '@/components/admin/employment/employment
 import { EducationYouthAdmin } from '@/components/admin/education/education-youth-admin';
 import { HelplineContactsAdmin } from '@/components/admin/grievance/helpline-contacts-admin';
 import { EnvironmentSustainabilityAdmin } from '@/components/admin/environment/environment-sustainability-admin';
+import { ContactCollaborationAdmin } from '@/components/admin/contact/contact-collaboration-admin';
+import { DepartmentsAdmin } from '@/components/admin/contact/departments-admin';
+import { VolunteerContactsAdmin } from '@/components/admin/contact/volunteer-contacts-admin';
+import { DashboardMetricsAdmin } from '@/components/admin/dashboard/dashboard-metrics-admin';
 
 function projectStatusForSub(subSectionId: string): ProjectStatusFilter | undefined {
   if (subSectionId === 'completed-projects') return 'completed';
@@ -331,6 +335,40 @@ export function GrSubsectionEditor({
       };
       return (
         <EnvironmentSustainabilityAdmin
+          hidePageHeader
+          focusTab={tabMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'contact-collaboration': {
+      const tabMap: Record<string, 'office' | 'map' | 'team' | 'all'> = {
+        'office-contact': 'office',
+        'office-map': 'map',
+      };
+      return (
+        <ContactCollaborationAdmin
+          hidePageHeader
+          focusTab={tabMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'departments-list':
+      return <DepartmentsAdmin hidePageHeader />;
+    case 'volunteer-contacts':
+      return <VolunteerContactsAdmin hidePageHeader />;
+    case 'dashboard-metrics': {
+      const tabMap: Record<
+        string,
+        'overview' | 'kpi' | 'progress' | 'wards' | 'achievements' | 'all'
+      > = {
+        'dashboard-kpis': 'kpi',
+        'grievance-trees-kpi': 'progress',
+        'realtime-dashboard': 'overview',
+        'ward-comparison': 'wards',
+        'top5-achievements': 'achievements',
+      };
+      return (
+        <DashboardMetricsAdmin
           hidePageHeader
           focusTab={tabMap[subSectionId] || 'all'}
         />
