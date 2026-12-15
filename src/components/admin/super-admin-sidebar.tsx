@@ -8,6 +8,7 @@ import {
   FileText,
   Globe,
   LogOut,
+  MapPin,
   Menu,
   Settings,
   Shield,
@@ -37,6 +38,11 @@ const navItems = [
     href: '/super-admin?tab=subdomains',
     tab: 'subdomains',
     icon: Globe,
+  },
+  {
+    label: 'Locations',
+    href: '/super-admin/locations',
+    icon: MapPin,
   },
   {
     label: 'Campaign Forms',
