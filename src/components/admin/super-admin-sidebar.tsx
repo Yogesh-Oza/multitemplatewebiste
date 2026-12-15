@@ -7,6 +7,7 @@ import {
   BarChart3,
   FileText,
   Globe,
+  LayoutTemplate,
   LogOut,
   MapPin,
   Menu,
@@ -43,6 +44,11 @@ const navItems = [
     label: 'Locations',
     href: '/super-admin/locations',
     icon: MapPin,
+  },
+  {
+    label: 'Default Village Data',
+    href: '/super-admin/default-village-content',
+    icon: LayoutTemplate,
   },
   {
     label: 'Campaign Forms',

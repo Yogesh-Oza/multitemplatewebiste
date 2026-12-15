@@ -2506,6 +2506,25 @@ model ActivityLog {
   @@map("activity_logs")
 }
 
+/// Platform-level default content copied into new villages (Section 1 homepage starters)
+model DefaultVillageContent {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  /// Unique key — use "section1" for homepage GR defaults
+  key                String   @unique @default("section1")
+  hero               Json     @default("{}")
+  quickInfo          Json     @default("{}")
+  news               Json     @default("[]")
+  weather            Json     @default("{}")
+  dailyMessage       Json     @default("{}")
+  welcomeVideo       Json     @default("{}")
+  progressMetrics    Json     @default("[]")
+  updatedByAdminId   String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@map("default_village_contents")
+}
+
 /// Singleton platform configuration for subscriptions / WhatsApp / public site footer
 model PlatformSettings {
   id                       String   @id @default(auto()) @map("_id") @db.ObjectId
