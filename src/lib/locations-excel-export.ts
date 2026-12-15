@@ -1,35 +1,29 @@
 import ExcelJS from 'exceljs';
+import { PassThrough } from 'node:stream';
 
 export type LocationDistrict = {
-  id: string;
   name: string;
   nameMarathi: string;
-  createdAt: Date | string;
   subDistrictCount: number;
+  createdAt?: string;
 };
 
 export type LocationSubDistrict = {
-  id: string;
-  name: string;
-  nameMarathi: string;
-  districtId: string;
   districtName: string;
   districtNameMarathi: string;
-  createdAt: Date | string;
+  name: string;
+  nameMarathi: string;
   villageCount: number;
+  createdAt?: string;
 };
 
 export type LocationVillage = {
-  id: string;
-  name: string;
-  nameMarathi: string;
-  subDistrictId: string;
-  subDistrictName: string;
-  subDistrictNameMarathi: string;
-  districtId: string;
   districtName: string;
   districtNameMarathi: string;
-  createdAt: Date | string;
+  subDistrictName: string;
+  subDistrictNameMarathi: string;
+  name: string;
+  nameMarathi: string;
 };
 
 function styleHeader(row: ExcelJS.Row, color = 'FF047857') {
@@ -40,124 +34,129 @@ function styleHeader(row: ExcelJS.Row, color = 'FF047857') {
     fgColor: { argb: color },
   };
   row.alignment = { vertical: 'middle', horizontal: 'center' };
-  row.height = 24;
+  row.height = 22;
 }
 
-function formatDate(value: Date | string) {
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
+function commitHeader(
+  sheet: ExcelJS.Worksheet,
+  headers: string[],
+  widths: number[],
+  color?: string
+) {
+  headers.forEach((header, i) => {
+    sheet.getColumn(i + 1).width = widths[i];
   });
+  const row = sheet.addRow(headers);
+  styleHeader(row, color);
+  row.commit();
 }
 
+/**
+ * Fast streaming Excel export for large location datasets (~45k villages).
+ * One sheet per entity (no duplicate "All Locations" sheet).
+ */
 export async function generateLocationsExcel(data: {
   districts: LocationDistrict[];
   subDistricts: LocationSubDistrict[];
   villages: LocationVillage[];
 }): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'MahaGP Locations';
-  workbook.lastModifiedBy = 'Super Admin';
-  workbook.created = new Date();
-  workbook.modified = new Date();
+  const stream = new PassThrough();
+  const chunks: Buffer[] = [];
 
-  // Sheet 1: All combined (one row per village + hierarchy)
-  const allSheet = workbook.addWorksheet('All Locations');
-  allSheet.columns = [
-    { header: 'District (EN)', key: 'districtName', width: 22 },
-    { header: 'District (MR)', key: 'districtNameMarathi', width: 22 },
-    { header: 'Sub-district (EN)', key: 'subDistrictName', width: 22 },
-    { header: 'Sub-district (MR)', key: 'subDistrictNameMarathi', width: 22 },
-    { header: 'Village (EN)', key: 'villageName', width: 24 },
-    { header: 'Village (MR)', key: 'villageNameMarathi', width: 24 },
-  ];
-  styleHeader(allSheet.getRow(1));
-  data.villages.forEach((v) => {
-    allSheet.addRow({
-      districtName: v.districtName,
-      districtNameMarathi: v.districtNameMarathi,
-      subDistrictName: v.subDistrictName,
-      subDistrictNameMarathi: v.subDistrictNameMarathi,
-      villageName: v.name,
-      villageNameMarathi: v.nameMarathi,
+  const done = new Promise<Buffer>((resolve, reject) => {
+    stream.on('data', (chunk: Buffer | string) => {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     });
+    stream.on('end', () => resolve(Buffer.concat(chunks)));
+    stream.on('error', reject);
   });
-  allSheet.views = [{ state: 'frozen', ySplit: 1 }];
-  allSheet.autoFilter = { from: 'A1', to: 'F1' };
 
-  // Sheet 2: Districts
-  const districtSheet = workbook.addWorksheet('Districts');
-  districtSheet.columns = [
-    { header: 'District (EN)', key: 'name', width: 24 },
-    { header: 'District (MR)', key: 'nameMarathi', width: 24 },
-    { header: 'Sub-districts', key: 'subDistrictCount', width: 14 },
-    { header: 'Created', key: 'createdAt', width: 14 },
-  ];
-  styleHeader(districtSheet.getRow(1), 'FF1D4ED8');
-  data.districts.forEach((d) => {
-    districtSheet.addRow({
-      name: d.name,
-      nameMarathi: d.nameMarathi,
-      subDistrictCount: d.subDistrictCount,
-      createdAt: formatDate(d.createdAt),
-    });
+  const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({
+    stream,
+    useStyles: true,
+    useSharedStrings: true,
   });
-  districtSheet.views = [{ state: 'frozen', ySplit: 1 }];
-  districtSheet.autoFilter = { from: 'A1', to: 'D1' };
 
-  // Sheet 3: Sub-districts
-  const subSheet = workbook.addWorksheet('Sub-districts');
-  subSheet.columns = [
-    { header: 'District (EN)', key: 'districtName', width: 22 },
-    { header: 'District (MR)', key: 'districtNameMarathi', width: 22 },
-    { header: 'Sub-district (EN)', key: 'name', width: 22 },
-    { header: 'Sub-district (MR)', key: 'nameMarathi', width: 22 },
-    { header: 'Villages', key: 'villageCount', width: 12 },
-    { header: 'Created', key: 'createdAt', width: 14 },
-  ];
-  styleHeader(subSheet.getRow(1), 'FF7C3AED');
-  data.subDistricts.forEach((sd) => {
-    subSheet.addRow({
-      districtName: sd.districtName,
-      districtNameMarathi: sd.districtNameMarathi,
-      name: sd.name,
-      nameMarathi: sd.nameMarathi,
-      villageCount: sd.villageCount,
-      createdAt: formatDate(sd.createdAt),
-    });
-  });
-  subSheet.views = [{ state: 'frozen', ySplit: 1 }];
-  subSheet.autoFilter = { from: 'A1', to: 'F1' };
+  // Districts (small)
+  {
+    const sheet = workbook.addWorksheet('Districts');
+    commitHeader(
+      sheet,
+      ['District (EN)', 'District (MR)', 'Sub-districts', 'Created'],
+      [24, 24, 14, 14],
+      'FF1D4ED8'
+    );
+    for (const d of data.districts) {
+      sheet
+        .addRow([d.name, d.nameMarathi, d.subDistrictCount, d.createdAt || ''])
+        .commit();
+    }
+    await sheet.commit();
+  }
 
-  // Sheet 4: Villages
-  const villageSheet = workbook.addWorksheet('Villages');
-  villageSheet.columns = [
-    { header: 'District (EN)', key: 'districtName', width: 22 },
-    { header: 'District (MR)', key: 'districtNameMarathi', width: 22 },
-    { header: 'Sub-district (EN)', key: 'subDistrictName', width: 22 },
-    { header: 'Sub-district (MR)', key: 'subDistrictNameMarathi', width: 22 },
-    { header: 'Village (EN)', key: 'name', width: 24 },
-    { header: 'Village (MR)', key: 'nameMarathi', width: 24 },
-    { header: 'Created', key: 'createdAt', width: 14 },
-  ];
-  styleHeader(villageSheet.getRow(1), 'FFEA580C');
-  data.villages.forEach((v) => {
-    villageSheet.addRow({
-      districtName: v.districtName,
-      districtNameMarathi: v.districtNameMarathi,
-      subDistrictName: v.subDistrictName,
-      subDistrictNameMarathi: v.subDistrictNameMarathi,
-      name: v.name,
-      nameMarathi: v.nameMarathi,
-      createdAt: formatDate(v.createdAt),
-    });
-  });
-  villageSheet.views = [{ state: 'frozen', ySplit: 1 }];
-  villageSheet.autoFilter = { from: 'A1', to: 'G1' };
+  // Sub-districts (medium)
+  {
+    const sheet = workbook.addWorksheet('Sub-districts');
+    commitHeader(
+      sheet,
+      [
+        'District (EN)',
+        'District (MR)',
+        'Sub-district (EN)',
+        'Sub-district (MR)',
+        'Villages',
+        'Created',
+      ],
+      [22, 22, 22, 22, 12, 14],
+      'FF7C3AED'
+    );
+    for (const sd of data.subDistricts) {
+      sheet
+        .addRow([
+          sd.districtName,
+          sd.districtNameMarathi,
+          sd.name,
+          sd.nameMarathi,
+          sd.villageCount,
+          sd.createdAt || '',
+        ])
+        .commit();
+    }
+    await sheet.commit();
+  }
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
+  // Villages (large) — single sheet with parent columns (covers "all 3")
+  {
+    const sheet = workbook.addWorksheet('Villages');
+    commitHeader(
+      sheet,
+      [
+        'District (EN)',
+        'District (MR)',
+        'Sub-district (EN)',
+        'Sub-district (MR)',
+        'Village (EN)',
+        'Village (MR)',
+      ],
+      [22, 22, 22, 22, 24, 24],
+      'FFEA580C'
+    );
+
+    for (const v of data.villages) {
+      sheet
+        .addRow([
+          v.districtName,
+          v.districtNameMarathi,
+          v.subDistrictName,
+          v.subDistrictNameMarathi,
+          v.name,
+          v.nameMarathi,
+        ])
+        .commit();
+    }
+    await sheet.commit();
+  }
+
+  await workbook.commit();
+  return done;
 }

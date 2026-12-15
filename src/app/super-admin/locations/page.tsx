@@ -240,7 +240,7 @@ export default function SuperAdminLocationsPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success('Excel downloaded (Districts + Sub-districts + Villages)');
+      toast.success('Excel ready — Districts, Sub-districts, and Villages');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Export failed');
     } finally {
@@ -364,7 +364,7 @@ export default function SuperAdminLocationsPage() {
             ) : (
               <Download className="mr-2 h-4 w-4" />
             )}
-            {exporting ? 'Preparing Excel…' : 'Export all to Excel'}
+            {exporting ? 'Building Excel…' : 'Export all to Excel'}
           </Button>
         }
       />
@@ -407,7 +407,8 @@ export default function SuperAdminLocationsPage() {
         </ol>
         <p className="mt-2 text-xs text-emerald-800">
           New names appear immediately in registration dropdowns. Use{' '}
-          <strong>Export all to Excel</strong> for one file with all 3 lists.
+          <strong>Export all to Excel</strong> for one file (3 sheets). With ~45k
+          villages it may take about 20–40 seconds.
         </p>
       </SACard>
 
