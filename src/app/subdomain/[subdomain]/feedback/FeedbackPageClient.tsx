@@ -125,7 +125,7 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
     <SubdomainValidator subdomain={subdomain}>
       <div className="min-h-screen bg-gray-50">
         {/* Hero Section */}
-        <div className="bg-gradient-to-r from-purple-600 to-pink-700 text-white py-16">
+        <div id="grievance-link" className="bg-gradient-to-r from-purple-600 to-pink-700 text-white py-16 scroll-mt-24">
           <div className="container">
             <div className="text-center">
               <h1 className="text-4xl font-bold mb-4">
@@ -139,7 +139,7 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
         </div>
 
         {/* Tabs */}
-        <div className="container py-8">
+        <div id="feedback" className="container py-8 scroll-mt-24">
           <div className="flex justify-center mb-8">
             <div className="bg-white rounded-lg p-1 shadow-md">
               <button

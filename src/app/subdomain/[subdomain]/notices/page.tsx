@@ -19,7 +19,9 @@ export default async function NoticesPage({ params }: { params: Promise<{ subdom
           <p className="text-lg mt-2 opacity-90">Notices</p>
         </div>
       </section>
-      <CommunicationsKindSection kind="notice" titleMr="नोटिस" titleEn="Notices" />
+      <div id="notices" className="scroll-mt-24">
+        <CommunicationsKindSection kind="notice" titleMr="नोटिस" titleEn="Notices" />
+      </div>
     </div>
   );
 }

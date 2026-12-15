@@ -53,7 +53,7 @@ export default async function VillageStatisticsPage({
         </div>
       </section>
 
-      <section className="py-12 container mx-auto px-4">
+      <section id="village-statistics" className="py-12 container mx-auto px-4 scroll-mt-24">
         {rows.length === 0 ? (
           <p className="text-center text-gray-600 py-12">
             अद्याप सांख्यिकी नोंदणी केलेली नाही. / No statistics published yet.

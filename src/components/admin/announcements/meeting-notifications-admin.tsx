@@ -31,7 +31,7 @@ interface MeetingNotification {
   order: number;
 }
 
-export default function MeetingNotificationsAdmin() {
+export function MeetingNotificationsAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
   const [meetings, setMeetings] = useState<MeetingNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);

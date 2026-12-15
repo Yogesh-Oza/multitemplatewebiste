@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { FileText, Users, AlertTriangle, Download, Calendar, Bell } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import MeetingNotificationsAdmin from '@/components/admin/announcements/meeting-notifications-admin';
-import CircularsAdmin from '@/components/admin/announcements/circulars-admin';
-import ImportantDeadlinesAdmin from '@/components/admin/announcements/important-deadlines-admin';
-import DownloadableFilesAdmin from '@/components/admin/announcements/downloadable-files-admin';
-import CalendarEventsAdmin from '@/components/admin/announcements/calendar-events-admin';
+import { MeetingNotificationsAdmin } from '@/components/admin/announcements/meeting-notifications-admin';
+import { CircularsAdmin } from '@/components/admin/announcements/circulars-admin';
+import { ImportantDeadlinesAdmin } from '@/components/admin/announcements/important-deadlines-admin';
+import { DownloadableFilesAdmin } from '@/components/admin/announcements/downloadable-files-admin';
+import { CalendarEventsAdmin } from '@/components/admin/announcements/calendar-events-admin';
 import AnnouncementsAdmin from '@/components/admin/announcements/announcements-admin';
 
 export default function AnnouncementsCircularsAdminPage() {

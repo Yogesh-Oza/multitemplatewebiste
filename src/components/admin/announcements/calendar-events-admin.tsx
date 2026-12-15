@@ -35,7 +35,7 @@ interface CalendarEvent {
   order: number;
 }
 
-export default function CalendarEventsAdmin() {
+export function CalendarEventsAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);

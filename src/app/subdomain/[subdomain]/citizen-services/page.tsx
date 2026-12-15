@@ -74,7 +74,9 @@ export default function SubdomainCitizenServicesPage() {
       <LatestNewsThoughtSection />
 
       {/* Certificate Services */}
-      <CertificateServicesSection />
+      <div id="services" className="scroll-mt-24">
+        <CertificateServicesSection />
+      </div>
 
       {/* Complaint Resolution Portal */}
       <ComplaintResolutionSection />
@@ -83,7 +85,9 @@ export default function SubdomainCitizenServicesPage() {
       <FeedbackNotificationsSection />
 
       {/* Online Tax Payment with QR Code */}
-      <OnlineTaxPaymentSection />
+      <div id="tax-qr" className="scroll-mt-24">
+        <OnlineTaxPaymentSection />
+      </div>
 
       {/* Government Compliance Footer */}
       <section className="py-12 bg-gradient-to-r from-green-600 to-blue-600 text-white">

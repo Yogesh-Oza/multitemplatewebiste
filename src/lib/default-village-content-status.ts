@@ -4,9 +4,25 @@ import type {
   Section3Payload,
   Section4Payload,
 } from '@/lib/default-village-content-section34';
+import type {
+  Section5Payload,
+  Section6Payload,
+} from '@/lib/default-village-content-section56';
+import type {
+  Section7Payload,
+  Section8Payload,
+} from '@/lib/default-village-content-section78';
 
 /** Sections with Super Admin JSON template remapping */
-const TEMPLATE_EDITABLE_SECTION_IDS = new Set(['home', 'projects', 'schemes']);
+const TEMPLATE_EDITABLE_SECTION_IDS = new Set([
+  'home',
+  'projects',
+  'schemes',
+  'announcements',
+  'infrastructure',
+  'budget',
+  'citizen-services',
+]);
 
 function isFilledHome(subId: string, t: Section1DefaultTemplate): boolean {
   switch (subId) {
@@ -74,6 +90,82 @@ function isFilledSection4(subId: string, t: Section4Payload): boolean {
   }
 }
 
+function isFilledSection5(subId: string, t: Section5Payload): boolean {
+  switch (subId) {
+    case 'meeting-notices':
+      return t.meetingNotifications.length > 0;
+    case 'circulars-orders':
+      return t.circulars.length > 0;
+    case 'important-deadlines':
+      return t.importantDeadlines.length > 0;
+    case 'downloads':
+      return t.downloadableFiles.length > 0;
+    case 'village-calendar':
+      return t.calendarEvents.length > 0;
+    case 'notices-comms':
+      return t.communications.length > 0;
+    case 'gram-sabha-records':
+      return t.gramSabhaMeetings.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection6(subId: string, t: Section6Payload): boolean {
+  switch (subId) {
+    case 'water-sanitation':
+      return t.waterSanitation.facilities.length > 0 || !!t.waterSanitation.snapshot;
+    case 'roads-lighting':
+      return t.roadsLighting.facilities.length > 0 || !!t.roadsLighting.snapshot;
+    case 'schools-health':
+      return t.educationHealth.facilities.length > 0 || !!t.educationHealth.snapshot;
+    case 'community-facilities':
+    case 'connectivity':
+    case 'health-camps':
+      return t.facilities.length > 0;
+    case 'infra-map':
+      return t.infrastructureFacilities.length > 0;
+    case 'smart-village-dashboard':
+      return t.smartVillageMetrics.length > 0 || t.serviceStatusItems.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection7(subId: string, t: Section7Payload): boolean {
+  switch (subId) {
+    case 'budget-summary':
+    case 'income-sources':
+    case 'expenditure':
+    case 'rupee-infographic':
+    case 'budget-visualizer':
+      return t.incomeExpense.length > 0;
+    case 'rti-disclosure':
+      return t.rtiItems.length > 0;
+    case 'village-statistics':
+      return t.villageStatistics.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection8(subId: string, t: Section8Payload): boolean {
+  switch (subId) {
+    case 'service-links':
+      return t.citizenServices.length > 0;
+    case 'grievance-portal-link':
+    case 'feedback-suggestions':
+      return !!(t.feedbackConfig?.portalEnabled || t.complaints.length > 0);
+    case 'online-tax-qr':
+      return !!(
+        t.qrSettings?.propertyTaxQrData ||
+        t.qrSettings?.waterTaxQrData
+      );
+    default:
+      return false;
+  }
+}
+
 function buildSectionTracker(
   section: (typeof GR_SECTIONS)[number],
   filledFn: (subId: string) => boolean
@@ -121,6 +213,10 @@ export function buildDefaultContentTracker(
   extras?: {
     section3?: Section3Payload;
     section4?: Section4Payload;
+    section5?: Section5Payload;
+    section6?: Section6Payload;
+    section7?: Section7Payload;
+    section8?: Section8Payload;
   }
 ) {
   return {
@@ -140,6 +236,30 @@ export function buildDefaultContentTracker(
       if (section.id === 'schemes' && extras?.section4) {
         return buildSectionTracker(section, (subId) =>
           isFilledSection4(subId, extras.section4!)
+        );
+      }
+
+      if (section.id === 'announcements' && extras?.section5) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection5(subId, extras.section5!)
+        );
+      }
+
+      if (section.id === 'infrastructure' && extras?.section6) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection6(subId, extras.section6!)
+        );
+      }
+
+      if (section.id === 'budget' && extras?.section7) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection7(subId, extras.section7!)
+        );
+      }
+
+      if (section.id === 'citizen-services' && extras?.section8) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection8(subId, extras.section8!)
         );
       }
 

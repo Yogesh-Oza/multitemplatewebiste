@@ -119,35 +119,35 @@ export default async function SubdomainAnnouncementsPage({ params }: Announcemen
       </section>
 
       {/* Meeting Notifications Section */}
-      <section className="py-16 bg-white">
+      <section id="meeting-notices" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <MeetingNotificationsSection />
         </div>
       </section>
 
       {/* Circulars Section */}
-      <section className="py-16 bg-gradient-to-br from-gray-50 to-blue-50">
+      <section id="circulars" className="py-16 bg-gradient-to-br from-gray-50 to-blue-50 scroll-mt-24">
         <div className="container mx-auto px-4">
           <CircularsSection />
         </div>
       </section>
 
       {/* Important Deadlines Section */}
-      <section className="py-16 bg-white">
+      <section id="deadlines" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <ImportantDeadlinesSection />
         </div>
       </section>
 
       {/* Download Section */}
-      <section className="py-16 bg-gradient-to-br from-purple-50 to-indigo-50">
+      <section id="downloads" className="py-16 bg-gradient-to-br from-purple-50 to-indigo-50 scroll-mt-24">
         <div className="container mx-auto px-4">
           <DownloadSection />
         </div>
       </section>
 
       {/* Interactive Calendar Section */}
-      <section className="py-16 bg-white">
+      <section id="calendar" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <InteractiveCalendarSection />
         </div>

@@ -28,6 +28,24 @@ import { GovernmentSchemesAdmin } from '@/components/admin/schemes/government-sc
 import { ApplicationProcessAdmin } from '@/components/admin/schemes/application-process-admin';
 import { WardCoverageAdmin } from '@/components/admin/schemes/ward-coverage-admin';
 import { BeneficiaryStoriesAdmin } from '@/components/admin/schemes/beneficiary-stories-admin';
+import { MeetingNotificationsAdmin } from '@/components/admin/announcements/meeting-notifications-admin';
+import { CircularsAdmin } from '@/components/admin/announcements/circulars-admin';
+import { ImportantDeadlinesAdmin } from '@/components/admin/announcements/important-deadlines-admin';
+import { DownloadableFilesAdmin } from '@/components/admin/announcements/downloadable-files-admin';
+import { CalendarEventsAdmin } from '@/components/admin/announcements/calendar-events-admin';
+import { CommunicationsAdmin } from '@/components/admin/communications/communications-admin';
+import { GramSabhaAdmin } from '@/components/admin/communications/gram-sabha-admin';
+import { WaterSanitationAdmin } from '@/components/admin/infrastructure/water-sanitation-admin';
+import { RoadsLightingAdmin } from '@/components/admin/infrastructure/roads-lighting-admin';
+import { EducationHealthAdmin } from '@/components/admin/infrastructure/education-health-admin';
+import { FacilitiesAdmin } from '@/components/admin/infrastructure/facilities-admin';
+import { SmartVillageAdmin } from '@/components/admin/infrastructure/smart-village-admin';
+import { IncomeExpenseAdmin } from '@/components/admin/budget/income-expense-admin';
+import { RtiAdmin } from '@/components/admin/budget/rti-admin';
+import { VillageStatisticsAdmin } from '@/components/admin/budget/village-statistics-admin';
+import { CitizenServicesAdmin } from '@/components/admin/citizen-services/citizen-services-admin';
+import { FeedbackAdmin } from '@/components/admin/citizen-services/feedback-admin';
+import { QRCodeSettingsSection } from '@/components/admin/homepage/qr-code-settings-section';
 
 function projectStatusForSub(subSectionId: string): ProjectStatusFilter | undefined {
   if (subSectionId === 'completed-projects') return 'completed';
@@ -143,6 +161,55 @@ export function GrSubsectionEditor({
       return <WardCoverageAdmin hidePageHeader />;
     case 'beneficiary-stories':
       return <BeneficiaryStoriesAdmin hidePageHeader />;
+    case 'meeting-notices':
+      return <MeetingNotificationsAdmin hidePageHeader />;
+    case 'circulars-orders':
+      return <CircularsAdmin hidePageHeader />;
+    case 'important-deadlines':
+      return <ImportantDeadlinesAdmin hidePageHeader />;
+    case 'downloads':
+      return <DownloadableFilesAdmin hidePageHeader />;
+    case 'village-calendar':
+      return <CalendarEventsAdmin hidePageHeader />;
+    case 'notices-comms':
+      return <CommunicationsAdmin hidePageHeader />;
+    case 'gram-sabha-records':
+      return <GramSabhaAdmin hidePageHeader />;
+    case 'water-sanitation':
+      return <WaterSanitationAdmin hidePageHeader />;
+    case 'roads-lighting':
+      return <RoadsLightingAdmin hidePageHeader />;
+    case 'schools-health':
+      return <EducationHealthAdmin hidePageHeader />;
+    case 'community-facilities':
+      return <FacilitiesAdmin hidePageHeader />;
+    case 'connectivity':
+      return <FacilitiesAdmin hidePageHeader categoryFilter="संचार" />;
+    case 'health-camps':
+      return <FacilitiesAdmin hidePageHeader categoryFilter="आरोग्य" />;
+    case 'infra-map':
+      return <SmartVillageAdmin hidePageHeader mode="map" />;
+    case 'smart-village-dashboard':
+      return <SmartVillageAdmin hidePageHeader mode="dashboard" />;
+    case 'income-expense': {
+      const focus =
+        subSectionId === 'income-sources'
+          ? 'income'
+          : subSectionId === 'expenditure'
+            ? 'expense'
+            : 'all';
+      return <IncomeExpenseAdmin hidePageHeader focus={focus} />;
+    }
+    case 'rti-disclosure':
+      return <RtiAdmin hidePageHeader />;
+    case 'village-statistics':
+      return <VillageStatisticsAdmin hidePageHeader />;
+    case 'citizen-service-links':
+      return <CitizenServicesAdmin hidePageHeader />;
+    case 'feedback-inbox':
+      return <FeedbackAdmin hidePageHeader />;
+    case 'online-tax-qr':
+      return <QRCodeSettingsSection />;
     case 'admin-link':
       return (
         <AdminLinkEditor

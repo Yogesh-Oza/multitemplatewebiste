@@ -168,42 +168,47 @@ export default async function SubdomainAmenitiesPage({ params }: AmenitiesPagePr
       </section>
 
       {/* Smart Village Dashboard Section */}
-      <section className="py-16 bg-white">
+      <section id="smart-dashboard" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <SmartVillageDashboardSection metaLabels={pageSetting.smartDashboardMeta ?? undefined} />
         </div>
       </section>
 
       {/* Water Supply & Sanitation Section */}
-      <section className="py-16 bg-gradient-to-br from-blue-50 to-cyan-50">
+      <section id="water-sanitation" className="py-16 bg-gradient-to-br from-blue-50 to-cyan-50 scroll-mt-24">
         <div className="container mx-auto px-4">
           <WaterSanitationSection />
         </div>
       </section>
 
       {/* Roads & Street Lighting Section */}
-      <section className="py-16 bg-white">
+      <section id="roads-lighting" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <RoadsLightingSection />
         </div>
       </section>
 
       {/* Education & Health Section */}
-      <section className="py-16 bg-gradient-to-br from-blue-50 to-indigo-50">
+      <section id="schools-health" className="py-16 bg-gradient-to-br from-blue-50 to-indigo-50 scroll-mt-24">
         <div className="container mx-auto px-4">
           <EducationHealthSection />
         </div>
       </section>
 
       {/* GIS Infrastructure Map Section */}
-      <section className="py-16 bg-white">
+      <section id="infra-map" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <GISInfrastructureMapSection />
         </div>
       </section>
 
       {/* Basic Facilities Section */}
-      <section className="py-16 bg-gradient-to-br from-green-50 to-blue-50">
+      <section
+        id="community-facilities"
+        className="py-16 bg-gradient-to-br from-green-50 to-blue-50 scroll-mt-24"
+      >
+        <div id="connectivity" className="scroll-mt-24" />
+        <div id="health-camps" className="scroll-mt-24" />
         <div className="container mx-auto px-4">
           <FacilitiesSection />
         </div>

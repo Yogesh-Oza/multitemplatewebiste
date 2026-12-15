@@ -12,7 +12,15 @@ import { getSubsection, type RefreshStatus } from '@/lib/gr-sections';
 const BASE = '/super-admin/default-village-content';
 
 /** Sections with platform JSON template remapping */
-const TEMPLATE_SECTION_IDS = new Set(['home', 'projects', 'schemes']);
+const TEMPLATE_SECTION_IDS = new Set([
+  'home',
+  'projects',
+  'schemes',
+  'announcements',
+  'infrastructure',
+  'budget',
+  'citizen-services',
+]);
 
 export default function DefaultVillageSubsectionFormPage() {
   const params = useParams();

@@ -13,10 +13,20 @@ import {
 } from '@/lib/default-village-content';
 import { buildDefaultContentTracker } from '@/lib/default-village-content-status';
 import { handleSection34Resources } from '@/lib/default-village-content-section34-api';
+import { handleSection56Resources } from '@/lib/default-village-content-section56-api';
+import { handleSection78Resources } from '@/lib/default-village-content-section78-api';
 import {
   getOrCreateSection3,
   getOrCreateSection4,
 } from '@/lib/default-village-content-section34';
+import {
+  getOrCreateSection5,
+  getOrCreateSection6,
+} from '@/lib/default-village-content-section56';
+import {
+  getOrCreateSection7,
+  getOrCreateSection8,
+} from '@/lib/default-village-content-section78';
 
 async function requireViewer() {
   const session = await getServerSession(authOptions);
@@ -109,9 +119,17 @@ async function handle(
     const template = await getOrCreateSection1DefaultContent(prisma);
     const section3 = await getOrCreateSection3(prisma);
     const section4 = await getOrCreateSection4(prisma);
+    const section5 = await getOrCreateSection5(prisma);
+    const section6 = await getOrCreateSection6(prisma);
+    const section7 = await getOrCreateSection7(prisma);
+    const section8 = await getOrCreateSection8(prisma);
     const tracker = buildDefaultContentTracker(template, {
       section3: section3.payload,
       section4: section4.payload,
+      section5: section5.payload,
+      section6: section6.payload,
+      section7: section7.payload,
+      section8: section8.payload,
     });
     const sectionId = new URL(request.url).searchParams.get('sectionId');
     if (sectionId) {
@@ -548,6 +566,26 @@ async function handle(
   });
   if (section34) return section34;
 
+  const section56 = await handleSection56Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section56) return section56;
+
+  const section78 = await handleSection78Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section78) return section78;
+
   return NextResponse.json({ error: `Unknown resource: ${path}` }, { status: 404 });
 }
 
@@ -571,4 +609,9 @@ export async function PUT(request: NextRequest, ctx: Ctx) {
 export async function DELETE(request: NextRequest, ctx: Ctx) {
   const { slug } = await ctx.params;
   return handle(request, slug || [], 'DELETE');
+}
+
+export async function PATCH(request: NextRequest, ctx: Ctx) {
+  const { slug } = await ctx.params;
+  return handle(request, slug || [], 'PATCH');
 }

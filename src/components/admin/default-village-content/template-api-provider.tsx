@@ -25,6 +25,32 @@ const REMAP_PREFIXES = [
   '/api/application-process',
   '/api/ward-coverage',
   '/api/beneficiary-stories',
+  // Section 5–6
+  '/api/meeting-notifications',
+  '/api/circulars',
+  '/api/important-deadlines',
+  '/api/downloadable-files',
+  '/api/calendar-events',
+  '/api/communications',
+  '/api/admin/communications',
+  '/api/gram-sabha/meetings',
+  '/api/water-sanitation',
+  '/api/roads-lighting',
+  '/api/education-health',
+  '/api/facilities',
+  '/api/infrastructure-facilities',
+  '/api/smart-village-metrics',
+  '/api/service-status-items',
+  '/api/infrastructure-page-settings',
+  // Section 7–8
+  '/api/income-expense',
+  '/api/rti/disclosures',
+  '/api/rti/forms',
+  '/api/rti/seed-defaults',
+  '/api/village-statistics',
+  '/api/citizen-services',
+  '/api/complaints',
+  '/api/qr-code-settings',
 ];
 
 function remapUrl(raw: string): string {

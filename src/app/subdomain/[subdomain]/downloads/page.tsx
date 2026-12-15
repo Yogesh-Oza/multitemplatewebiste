@@ -19,7 +19,7 @@ export default async function DownloadsPage({ params }: { params: Promise<{ subd
           <p className="text-lg mt-2 opacity-90">Downloads & documents</p>
         </div>
       </section>
-      <section className="py-16">
+      <section id="downloads" className="py-16 scroll-mt-24">
         <div className="container mx-auto px-4">
           <DownloadSection />
         </div>

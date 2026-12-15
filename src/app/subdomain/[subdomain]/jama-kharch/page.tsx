@@ -67,19 +67,29 @@ export default function SubdomainJamaKharchPage() {
       <LatestNewsThoughtSection />
 
       {/* Annual Budget Summary */}
-      <AnnualBudgetSummarySection />
+      <div id="budget-summary" className="scroll-mt-24">
+        <AnnualBudgetSummarySection />
+      </div>
 
       {/* Revenue Sources */}
-      <RevenueSourcesSection />
+      <div id="income" className="scroll-mt-24">
+        <RevenueSourcesSection />
+      </div>
 
       {/* Expense Breakdown */}
-      <ExpenseBreakdownSection />
+      <div id="expenditure" className="scroll-mt-24">
+        <ExpenseBreakdownSection />
+      </div>
 
       {/* Rupee Tracking Infographic */}
-      <RupeeTrackingInfographic />
+      <div id="rupee-goes" className="scroll-mt-24">
+        <RupeeTrackingInfographic />
+      </div>
 
       {/* Interactive Budget Visualizer */}
-      <InteractiveBudgetVisualizer />
+      <div id="budget-visualizer" className="scroll-mt-24">
+        <InteractiveBudgetVisualizer />
+      </div>
 
       {/* Basic Income/Expense Section */}
       <IncomeExpenseSection />

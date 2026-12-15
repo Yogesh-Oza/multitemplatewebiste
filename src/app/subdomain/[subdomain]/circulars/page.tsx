@@ -19,7 +19,7 @@ export default async function CircularsPage({ params }: { params: Promise<{ subd
           <p className="text-lg mt-2 opacity-90">Circulars & orders</p>
         </div>
       </section>
-      <section className="py-16">
+      <section id="circulars" className="py-16 scroll-mt-24">
         <div className="container mx-auto px-4">
           <CircularsSection />
         </div>

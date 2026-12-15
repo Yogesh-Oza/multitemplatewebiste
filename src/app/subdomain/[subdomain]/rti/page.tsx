@@ -73,7 +73,7 @@ export default async function RtiPage({ params }: { params: Promise<{ subdomain:
         </div>
       </section>
 
-      <section className="py-10 container mx-auto px-4 max-w-4xl space-y-8">
+      <section id="rti" className="py-10 container mx-auto px-4 max-w-4xl space-y-8 scroll-mt-24">
         <Card>
           <CardHeader>
             <CardTitle>कार्यालय / PIO · Office / PIO</CardTitle>

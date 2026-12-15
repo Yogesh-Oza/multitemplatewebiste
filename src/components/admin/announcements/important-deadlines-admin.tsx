@@ -30,7 +30,7 @@ interface ImportantDeadline {
   order: number;
 }
 
-export default function ImportantDeadlinesAdmin() {
+export function ImportantDeadlinesAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
   const [deadlines, setDeadlines] = useState<ImportantDeadline[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);

@@ -27,7 +27,7 @@ interface DownloadableFile {
   order: number;
 }
 
-export default function DownloadableFilesAdmin() {
+export function DownloadableFilesAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
   const [files, setFiles] = useState<DownloadableFile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);

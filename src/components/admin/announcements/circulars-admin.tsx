@@ -33,7 +33,7 @@ interface Circular {
   order: number;
 }
 
-export default function CircularsAdmin() {
+export function CircularsAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
   const [circulars, setCirculars] = useState<Circular[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
