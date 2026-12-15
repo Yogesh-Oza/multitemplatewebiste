@@ -11,6 +11,9 @@ import { getSubsection, type RefreshStatus } from '@/lib/gr-sections';
 
 const BASE = '/super-admin/default-village-content';
 
+/** Sections with platform JSON template remapping */
+const TEMPLATE_SECTION_IDS = new Set(['home', 'projects', 'schemes']);
+
 export default function DefaultVillageSubsectionFormPage() {
   const params = useParams();
   const sectionId = String(params.sectionId || '');
@@ -53,58 +56,59 @@ export default function DefaultVillageSubsectionFormPage() {
     );
   }
 
-  if (sectionId !== 'home') {
-    return (
-      <div className="space-y-4">
-        <Link href={BASE} className="inline-flex items-center text-sm text-blue-700">
-          मागे
-        </Link>
-        <p>सध्या फक्त मुख्यपृष्ठ (Section 1) डीफॉल्ट एडिट करता येते.</p>
+  const { section, subsection } = match;
+  const usesTemplate = TEMPLATE_SECTION_IDS.has(sectionId);
+
+  const editorBody = (
+    <div className="space-y-6 pb-16">
+      <div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 mb-3">
+          <Link href={BASE} className="text-blue-700 hover:underline">
+            विभाग
+          </Link>
+          <span>/</span>
+          <Link href={`${BASE}/${sectionId}`} className="text-blue-700 hover:underline">
+            {section.titleMr}
+          </Link>
+          <span>/</span>
+          <span className="text-gray-800">{subsection.titleMr}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold text-gray-900">{subsection.titleMr}</h1>
+          <RefreshStatusBadge status={status} daysLeft={daysLeft} />
+        </div>
+        <p className="text-sm text-gray-500">{subsection.titleEn}</p>
+        <p className="text-sm text-gray-600 mt-2">{subsection.helpMr}</p>
+        <p className="mt-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-100 rounded px-2 py-1 inline-block">
+          Platform default —{' '}
+          {usesTemplate
+            ? 'saves to Default Village Data template (not a live village)'
+            : 'guidance only until JSON template is extended for this section'}
+        </p>
       </div>
-    );
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">फॉर्म</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <GrSubsectionEditor
+            editor={subsection.editor}
+            sectionId={sectionId}
+            subSectionId={subId}
+            adminHref={subsection.adminHref}
+            titleMr={subsection.titleMr}
+            helpMr={subsection.helpMr}
+            mode={usesTemplate ? 'village' : 'defaults'}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+
+  if (usesTemplate) {
+    return <DefaultTemplateApiProvider>{editorBody}</DefaultTemplateApiProvider>;
   }
 
-  const { section, subsection } = match;
-
-  return (
-    <DefaultTemplateApiProvider>
-      <div className="space-y-6 pb-16">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500 mb-3">
-            <Link href={BASE} className="text-blue-700 hover:underline">
-              विभाग
-            </Link>
-            <span>/</span>
-            <Link href={`${BASE}/${sectionId}`} className="text-blue-700 hover:underline">
-              {section.titleMr}
-            </Link>
-            <span>/</span>
-            <span className="text-gray-800">{subsection.titleMr}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-gray-900">{subsection.titleMr}</h1>
-            <RefreshStatusBadge status={status} daysLeft={daysLeft} />
-          </div>
-          <p className="text-sm text-gray-500">{subsection.titleEn}</p>
-          <p className="text-sm text-gray-600 mt-2">{subsection.helpMr}</p>
-          <p className="mt-2 text-xs text-emerald-800 bg-emerald-50 border border-emerald-100 rounded px-2 py-1 inline-block">
-            Platform default — saves to Default Village Data template (not a live village)
-          </p>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">फॉर्म</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <GrSubsectionEditor
-              editor={subsection.editor}
-              sectionId={sectionId}
-              subSectionId={subId}
-            />
-          </CardContent>
-        </Card>
-      </div>
-    </DefaultTemplateApiProvider>
-  );
+  return editorBody;
 }

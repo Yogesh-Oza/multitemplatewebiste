@@ -32,7 +32,7 @@ export default async function SchemeTrackingPage({ params }: { params: Promise<{
         </div>
       </section>
 
-      <section className="py-12 container mx-auto px-4 grid gap-6 md:grid-cols-2">
+      <section id="coverage-map" className="py-12 container mx-auto px-4 grid gap-6 md:grid-cols-2 scroll-mt-24">
         {projects.length === 0 ? (
           <p className="md:col-span-2 text-center text-gray-600 py-12">No projects to display.</p>
         ) : (

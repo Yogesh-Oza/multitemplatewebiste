@@ -16,6 +16,15 @@ const REMAP_PREFIXES = [
   '/api/admin/gr-sections/content',
   '/api/admin/gr-sections/tracker',
   '/api/admin/gr-sections/activity',
+  // Section 3–4
+  '/api/projects',
+  '/api/before-after-gallery',
+  '/api/sankalp-items',
+  '/api/impact-dashboard-metrics',
+  '/api/government-schemes',
+  '/api/application-process',
+  '/api/ward-coverage',
+  '/api/beneficiary-stories',
 ];
 
 function remapUrl(raw: string): string {

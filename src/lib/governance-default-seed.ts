@@ -652,14 +652,14 @@ export async function applyDefaultGovernanceTemplateToSubdomain(
   options?: { includeDemo?: boolean }
 ): Promise<void> {
   await seedGovernanceForSubdomain(prisma, s);
-  // Section 1 homepage starters from Super Admin Default Village Data template
+  // GR section defaults (Section 1 JSON template + future sectionN seeds)
   try {
-    const { seedSection1DefaultsForSubdomain } = await import(
+    const { seedAllGrSectionDefaultsForSubdomain } = await import(
       '@/lib/default-village-content'
     );
-    await seedSection1DefaultsForSubdomain(prisma, s);
+    await seedAllGrSectionDefaultsForSubdomain(prisma, s);
   } catch (err) {
-    console.error('Section 1 default content seed failed:', err);
+    console.error('GR section default content seed failed:', err);
   }
   if (options?.includeDemo !== false) {
     await seedGovernanceDemoForSubdomain(prisma, s);

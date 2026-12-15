@@ -92,7 +92,8 @@ export default function DefaultVillageContentIndexPage() {
           गाव तयार झाल्यावर / content reset वर डीफॉल्ट म्हणून कॉपी होते.
         </p>
         <p className="mt-2 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-          सध्या फक्त <strong>१. मुख्यपृष्ठ</strong> डीफॉल्ट एडिट करता येते. इतर विभाग लवकरच.
+          आता <strong>१. मुख्यपृष्ठ</strong>, <strong>३. प्रकल्प</strong> आणि{' '}
+          <strong>४. योजना</strong> डीफॉल्ट एडिट करता येतात. इतर विभाग क्रमाने जोडले जातील.
         </p>
       </div>
 

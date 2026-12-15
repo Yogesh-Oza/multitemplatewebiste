@@ -285,6 +285,25 @@ export async function getOrCreateSection1DefaultContent(
 }
 
 /**
+ * Idempotent seed for all GR sections that have platform templates.
+ * Section 1 uses Default Village Data JSON; sections 2–16 rely on
+ * governance-default-seed (called by applyDefaultGovernanceTemplateToSubdomain).
+ * Extend with seedSectionN… as JSON templates are added — always fill-only-when-empty.
+ */
+export async function seedAllGrSectionDefaultsForSubdomain(
+  prisma: PrismaClient,
+  s: SubdomainSeedShape
+): Promise<void> {
+  await seedSection1DefaultsForSubdomain(prisma, s);
+  const {
+    seedSection3DefaultsForSubdomain,
+    seedSection4DefaultsForSubdomain,
+  } = await import('@/lib/default-village-content-section34');
+  await seedSection3DefaultsForSubdomain(prisma, s);
+  await seedSection4DefaultsForSubdomain(prisma, s);
+}
+
+/**
  * Idempotent: only inserts Section 1 starter rows when that content type is empty
  * for the subdomain. Does not overwrite village-admin edits.
  */

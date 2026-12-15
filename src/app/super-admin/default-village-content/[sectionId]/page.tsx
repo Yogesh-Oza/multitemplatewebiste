@@ -62,14 +62,14 @@ export default function DefaultVillageSectionPage() {
 
   if (isLoading) return <p>लोड होत आहे...</p>;
   if (!section) return <p>विभाग सापडला नाही</p>;
-  if (section.comingSoon) {
+  if (section.comingSoon || section.subsections.length === 0) {
     return (
       <div className="space-y-4">
         <Link href={BASE} className="inline-flex items-center text-sm text-blue-700">
           <ArrowLeft className="h-4 w-4 mr-1" />
           मागे
         </Link>
-        <p>या विभागासाठी डीफॉल्ट माहिती लवकरच उपलब्ध होईल. सध्या फक्त मुख्यपृष्ठ एडिट करा.</p>
+        <p>या विभागासाठी उप-विभाग अद्याप नोंदलेले नाहीत.</p>
       </div>
     );
   }

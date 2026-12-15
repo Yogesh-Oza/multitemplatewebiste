@@ -166,6 +166,10 @@ export default function GrSubsectionFormPage() {
           editor={subsection.editor as GrEditorKey}
           sectionId={sectionId}
           subSectionId={subId}
+          adminHref={subsection.adminHref}
+          titleMr={subsection.titleMr}
+          helpMr={subsection.helpMr}
+          mode="village"
         />
       </div>
 

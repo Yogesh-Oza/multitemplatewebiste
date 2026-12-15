@@ -165,7 +165,7 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
         </div>
 
         {/* Impact Dashboard */}
-        <div className="container py-8">
+        <div id="impact" className="container py-8 scroll-mt-24">
           <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
             <BarChart3 className="h-6 w-6 text-green-600" />
             प्रभाव डॅशबोर्ड (Impact Dashboard)
@@ -221,7 +221,9 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
         </div>
 
         {/* Enhanced Before/After Gallery */}
-        <EnhancedBeforeAfterSection />
+        <div id="before-after" className="scroll-mt-24">
+          <EnhancedBeforeAfterSection />
+        </div>
 
         {/* Stats Section */}
         <div className="container py-8">
@@ -230,21 +232,21 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
             प्रकल्प सांख्यिकी (Project Statistics)
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-lg shadow-md p-6 text-center">
+            <div id="completed-projects" className="bg-white rounded-lg shadow-md p-6 text-center scroll-mt-24">
               <div className="text-3xl font-bold text-green-600 mb-2">
                 {completedProjects.length}
               </div>
               <div className="text-gray-600">पूर्ण प्रकल्प</div>
               <div className="text-sm text-gray-500">Completed Projects</div>
             </div>
-            <div className="bg-white rounded-lg shadow-md p-6 text-center">
+            <div id="ongoing-projects" className="bg-white rounded-lg shadow-md p-6 text-center scroll-mt-24">
               <div className="text-3xl font-bold text-blue-600 mb-2">
                 {ongoingProjects.length}
               </div>
               <div className="text-gray-600">चालू प्रकल्प</div>
               <div className="text-sm text-gray-500">Ongoing Projects</div>
             </div>
-            <div className="bg-white rounded-lg shadow-md p-6 text-center">
+            <div id="proposed-projects" className="bg-white rounded-lg shadow-md p-6 text-center scroll-mt-24">
               <div className="text-3xl font-bold text-yellow-600 mb-2">
                 {projects.filter((p: any) => p.status === 'upcoming').length}
               </div>
@@ -325,7 +327,9 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
         )}
 
         {/* Sankalp Tracker Section */}
-        <SankalpTrackerSection items={sankalpItems} />
+        <div id="sankalp" className="scroll-mt-24">
+          <SankalpTrackerSection items={sankalpItems} />
+        </div>
 
         {/* All Projects - Beautiful Demo Design */}
         <div className="py-16 bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-50 relative overflow-hidden">

@@ -12,6 +12,11 @@ import {
   type Section1ProgressMetricTemplate,
 } from '@/lib/default-village-content';
 import { buildDefaultContentTracker } from '@/lib/default-village-content-status';
+import { handleSection34Resources } from '@/lib/default-village-content-section34-api';
+import {
+  getOrCreateSection3,
+  getOrCreateSection4,
+} from '@/lib/default-village-content-section34';
 
 async function requireViewer() {
   const session = await getServerSession(authOptions);
@@ -102,7 +107,12 @@ async function handle(
     const auth = await requireViewer();
     if (auth.error) return auth.error;
     const template = await getOrCreateSection1DefaultContent(prisma);
-    const tracker = buildDefaultContentTracker(template);
+    const section3 = await getOrCreateSection3(prisma);
+    const section4 = await getOrCreateSection4(prisma);
+    const tracker = buildDefaultContentTracker(template, {
+      section3: section3.payload,
+      section4: section4.payload,
+    });
     const sectionId = new URL(request.url).searchParams.get('sectionId');
     if (sectionId) {
       return NextResponse.json({
@@ -527,6 +537,16 @@ async function handle(
       return NextResponse.json({ success: true });
     }
   }
+
+  const section34 = await handleSection34Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section34) return section34;
 
   return NextResponse.json({ error: `Unknown resource: ${path}` }, { status: 404 });
 }

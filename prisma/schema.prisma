@@ -2509,7 +2509,7 @@ model ActivityLog {
 /// Platform-level default content copied into new villages (Section 1 homepage starters)
 model DefaultVillageContent {
   id                 String   @id @default(auto()) @map("_id") @db.ObjectId
-  /// Unique key — use "section1" for homepage GR defaults
+  /// Unique key — "section1" homepage; "section3"/"section4" use payload JSON
   key                String   @unique @default("section1")
   hero               Json     @default("{}")
   quickInfo          Json     @default("{}")
@@ -2518,6 +2518,8 @@ model DefaultVillageContent {
   dailyMessage       Json     @default("{}")
   welcomeVideo       Json     @default("{}")
   progressMetrics    Json     @default("[]")
+  /// Flexible JSON for GR sections 3+ (projects, schemes, …)
+  payload            Json     @default("{}")
   updatedByAdminId   String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt

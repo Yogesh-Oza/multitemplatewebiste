@@ -218,7 +218,7 @@ export default function GovProgramsPage() {
       </section>
 
       {/* Programs Grid */}
-      <section className="py-12">
+      <section id="schemes" className="py-12 scroll-mt-24">
         <div className="container mx-auto px-4">
           {filteredSchemes.length === 0 ? (
             <div className="text-center py-16">
@@ -392,23 +392,25 @@ export default function GovProgramsPage() {
       </section>
 
       {/* Application Process Section */}
-      {filteredSchemes.length > 0 && (
-        <section className="py-16 bg-gradient-to-br from-gray-50 to-blue-50">
-          <div className="container mx-auto px-4">
+      <section id="application-process" className="py-16 bg-gradient-to-br from-gray-50 to-blue-50 scroll-mt-24">
+        <div className="container mx-auto px-4">
+          {filteredSchemes.length > 0 ? (
             <ApplicationProcessSection scheme={filteredSchemes[0]} />
-          </div>
-        </section>
-      )}
+          ) : (
+            <p className="text-center text-gray-500">अर्ज प्रक्रिया माहिती लवकरच उपलब्ध होईल.</p>
+          )}
+        </div>
+      </section>
 
       {/* Star Beneficiary Stories Section */}
-      <section className="py-16 bg-white">
+      <section id="beneficiary-stories" className="py-16 bg-white scroll-mt-24">
         <div className="container mx-auto px-4">
           <BeneficiaryStoriesSection />
         </div>
       </section>
 
       {/* Enhanced Coverage Map Section */}
-      <section className="py-16 bg-gradient-to-br from-blue-50 to-indigo-50">
+      <section id="coverage-map" className="py-16 bg-gradient-to-br from-blue-50 to-indigo-50 scroll-mt-24">
         <div className="container mx-auto px-4">
           <EnhancedCoverageMapSection />
         </div>
