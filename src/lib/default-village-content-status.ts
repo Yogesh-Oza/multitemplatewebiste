@@ -12,6 +12,18 @@ import type {
   Section7Payload,
   Section8Payload,
 } from '@/lib/default-village-content-section78';
+import type {
+  Section9Payload,
+  Section10Payload,
+} from '@/lib/default-village-content-section910';
+import type {
+  Section11Payload,
+  Section12Payload,
+} from '@/lib/default-village-content-section1112';
+import type {
+  Section13Payload,
+  Section14Payload,
+} from '@/lib/default-village-content-section1314';
 
 /** Sections with Super Admin JSON template remapping */
 const TEMPLATE_EDITABLE_SECTION_IDS = new Set([
@@ -22,6 +34,12 @@ const TEMPLATE_EDITABLE_SECTION_IDS = new Set([
   'infrastructure',
   'budget',
   'citizen-services',
+  'culture',
+  'employment',
+  'education',
+  'grievance',
+  'environment',
+  'gallery',
 ]);
 
 function isFilledHome(subId: string, t: Section1DefaultTemplate): boolean {
@@ -166,6 +184,165 @@ function isFilledSection8(subId: string, t: Section8Payload): boolean {
   }
 }
 
+function isFilledSection9(subId: string, t: Section9Payload): boolean {
+  switch (subId) {
+    case 'history-festivals':
+      return t.historyCards.length > 0 || t.timelineItems.length > 0;
+    case 'heritage-sites':
+      return t.culturalHeritage.some((r) => r.category === 'heritage');
+    case 'folk-arts':
+      return t.culturalHeritage.some((r) => r.category === 'folk-arts');
+    case 'homestay':
+      return t.culturalHeritage.some((r) => r.category === 'homestay');
+    case 'notable-people':
+      return t.culturalHeritage.some((r) => r.category === 'notable-people');
+    case 'local-products':
+      return t.culturalHeritage.some((r) => r.category === 'local-products');
+    case 'cultural-programs':
+      return t.programs.length > 0;
+    case 'fpo-info':
+      return t.fpoGroups.length > 0;
+    case 'virtual-gallery':
+      return t.gallery.some(
+        (r) => r.category === 'virtual-gallery' || r.type === 'photo'
+      );
+    case 'gaoncha-aawaz':
+      return t.gallery.some(
+        (r) => r.category === 'gaoncha-aawaz' || r.type === 'video'
+      );
+    default:
+      return false;
+  }
+}
+
+function isFilledSection10(subId: string, t: Section10Payload): boolean {
+  switch (subId) {
+    case 'jobs-tenders':
+      return t.jobOpportunities.length > 0 || t.tenders.length > 0;
+    case 'shg-msme':
+      return false; // filled via section9 fpoGroups in tracker below
+    case 'youth-training':
+      return t.trainingPrograms.length > 0;
+    case 'talent-directory':
+      return t.villageTalents.length > 0;
+    case 'farmer-support':
+      return t.employmentEntries.some((r) => r.type === 'farmer-support');
+    case 'women-stories':
+      return t.employmentEntries.some((r) => r.type === 'women-stories');
+    default:
+      return false;
+  }
+}
+
+function isFilledSection11(subId: string, t: Section11Payload): boolean {
+  switch (subId) {
+    case 'schools-performance':
+      return t.schools.length > 0;
+    case 'scholarships':
+      return t.scholarships.length > 0;
+    case 'career-guidance':
+      return t.careerGuidance.length > 0;
+    case 'sports-nss':
+      return t.nssActivities.length > 0;
+    case 'student-of-month':
+      return t.studentAchievements.length > 0;
+    case 'youth-speak':
+    case 'success-stories':
+      return t.youthStories.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection12(
+  subId: string,
+  t: Section12Payload,
+  section8Complaints?: Array<Record<string, unknown>>
+): boolean {
+  const complaints =
+    t.complaints.length > 0 ? t.complaints : section8Complaints || [];
+  switch (subId) {
+    case 'complaint-form':
+    case 'complaint-status':
+    case 'suggestion-box':
+    case 'monthly-resolution-report':
+      return complaints.length > 0 || !!t.feedbackConfig?.portalEnabled;
+    case 'escalation-matrix':
+      return (
+        t.escalationMatrix.length > 0 ||
+        t.contacts.some((c) => c.type === 'escalation')
+      );
+    case 'whatsapp-helpline':
+      return (
+        t.contacts.some((c) => c.type === 'helpline' || c.type === 'whatsapp') ||
+        !!(t.helplineSettings?.tollFree || t.helplineSettings?.whatsapp)
+      );
+    default:
+      return false;
+  }
+}
+
+function isFilledSection13(subId: string, t: Section13Payload): boolean {
+  switch (subId) {
+    case 'tree-plantation':
+      return t.initiatives.some(
+        (r) =>
+          String(r.category || '').toLowerCase().includes('tree') ||
+          String(r.title || '').includes('वृक्ष') ||
+          t.initiatives.length > 0
+      );
+    case 'plastic-free':
+      return t.initiatives.some(
+        (r) =>
+          String(r.category || '').toLowerCase().includes('plastic') ||
+          String(r.title || '').includes('प्लास्टिक') ||
+          t.initiatives.length > 0
+      );
+    case 'waste-segregation':
+      return t.wastePrograms.length > 0;
+    case 'rainwater-solar':
+      return t.waterProjects.length > 0;
+    case 'green-scoreboard':
+      return t.metrics.length > 0;
+    case 'adopt-a-tree':
+      return t.adoptedTrees.length > 0;
+    case 'agri-livelihood':
+      return t.events.length > 0;
+    default:
+      return false;
+  }
+}
+
+function isFilledSection14(
+  subId: string,
+  t: Section14Payload,
+  section9Gallery?: Array<Record<string, unknown>>,
+  section3BeforeAfter?: Array<Record<string, unknown>>
+): boolean {
+  const gallery =
+    t.galleryItems.length > 0 ? t.galleryItems : section9Gallery || [];
+  const thenNow =
+    t.thenNowItems.length > 0 ? t.thenNowItems : section3BeforeAfter || [];
+  switch (subId) {
+    case 'photo-gallery':
+      return gallery.some(
+        (r) => r.type === 'photo' || r.category === 'photos' || r.category === 'virtual-gallery'
+      );
+    case 'video-gallery':
+      return gallery.some(
+        (r) => r.type === 'video' || r.category === 'videos' || r.category === 'gaoncha-aawaz'
+      );
+    case 'press-media':
+      return gallery.some((r) => r.category === 'press');
+    case 'mini-documentaries':
+      return gallery.some((r) => r.category === 'mini-docs');
+    case 'then-now-slider':
+      return thenNow.length > 0;
+    default:
+      return false;
+  }
+}
+
 function buildSectionTracker(
   section: (typeof GR_SECTIONS)[number],
   filledFn: (subId: string) => boolean
@@ -217,6 +394,12 @@ export function buildDefaultContentTracker(
     section6?: Section6Payload;
     section7?: Section7Payload;
     section8?: Section8Payload;
+    section9?: Section9Payload;
+    section10?: Section10Payload;
+    section11?: Section11Payload;
+    section12?: Section12Payload;
+    section13?: Section13Payload;
+    section14?: Section14Payload;
   }
 ) {
   return {
@@ -260,6 +443,50 @@ export function buildDefaultContentTracker(
       if (section.id === 'citizen-services' && extras?.section8) {
         return buildSectionTracker(section, (subId) =>
           isFilledSection8(subId, extras.section8!)
+        );
+      }
+
+      if (section.id === 'culture' && extras?.section9) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection9(subId, extras.section9!)
+        );
+      }
+
+      if (section.id === 'employment' && extras?.section10) {
+        return buildSectionTracker(section, (subId) => {
+          if (subId === 'shg-msme') {
+            return (extras.section9?.fpoGroups.length ?? 0) > 0;
+          }
+          return isFilledSection10(subId, extras.section10!);
+        });
+      }
+
+      if (section.id === 'education' && extras?.section11) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection11(subId, extras.section11!)
+        );
+      }
+
+      if (section.id === 'grievance' && extras?.section12) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection12(subId, extras.section12!, extras.section8?.complaints)
+        );
+      }
+
+      if (section.id === 'environment' && extras?.section13) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection13(subId, extras.section13!)
+        );
+      }
+
+      if (section.id === 'gallery' && extras?.section14) {
+        return buildSectionTracker(section, (subId) =>
+          isFilledSection14(
+            subId,
+            extras.section14!,
+            extras.section9?.gallery,
+            extras.section3?.beforeAfter
+          )
         );
       }
 

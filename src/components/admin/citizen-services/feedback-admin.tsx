@@ -32,7 +32,15 @@ interface Complaint {
   updatedAt: string;
 }
 
-export function FeedbackAdmin({ hidePageHeader = false }: { hidePageHeader?: boolean } = {}) {
+export type FeedbackFocus = 'inbox' | 'suggestions' | 'escalation' | 'report';
+
+export function FeedbackAdmin({
+  hidePageHeader = false,
+  focus = 'inbox',
+}: {
+  hidePageHeader?: boolean;
+  focus?: FeedbackFocus;
+} = {}) {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -50,7 +58,7 @@ export function FeedbackAdmin({ hidePageHeader = false }: { hidePageHeader?: boo
     try {
       const response = await fetch('/api/complaints');
       const data = await response.json();
-      setComplaints(data);
+      setComplaints(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching complaints:', error);
     } finally {
@@ -137,11 +145,22 @@ export function FeedbackAdmin({ hidePageHeader = false }: { hidePageHeader?: boo
     }
   };
 
-  const filteredComplaints = complaints.filter(complaint => {
+  const filteredComplaints = complaints.filter((complaint) => {
     const statusMatch = statusFilter === 'all' || complaint.status === statusFilter;
     const priorityMatch = priorityFilter === 'all' || complaint.priority === priorityFilter;
-    return statusMatch && priorityMatch;
+    const typeMatch =
+      focus === 'suggestions'
+        ? complaint.type === 'suggestion'
+        : focus === 'inbox'
+          ? true
+          : true;
+    return statusMatch && priorityMatch && typeMatch;
   });
+
+  const resolvedCount = complaints.filter((c) => c.status === 'resolved' || c.status === 'closed').length;
+  const pendingCount = complaints.filter((c) => c.status === 'pending').length;
+  const resolutionPct =
+    complaints.length === 0 ? 0 : Math.round((resolvedCount / complaints.length) * 100);
 
   const getStatusText = (status: string) => {
     switch (status) {
@@ -194,22 +213,65 @@ export function FeedbackAdmin({ hidePageHeader = false }: { hidePageHeader?: boo
     );
   }
 
+  if (focus === 'report') {
+    return (
+      <div className="space-y-6">
+        {!hidePageHeader && (
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">मासिक निराकरण अहवाल</h1>
+            <p className="text-gray-600">तक्रारींचे निराकरण प्रमाण</p>
+          </div>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-gray-500">एकूण</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-bold">{complaints.length}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-gray-500">प्रलंबित</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-bold">{pendingCount}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-gray-500">निराकरण</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-bold">{resolvedCount}</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm text-gray-500">निराकरण %</CardTitle>
+            </CardHeader>
+            <CardContent className="text-2xl font-bold text-emerald-700">{resolutionPct}%</CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
+      {!hidePageHeader && (
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Feedback & Complaints</h1>
+          <h1 className="text-3xl font-bold text-gray-900">
+            {focus === 'suggestions' ? 'सूचना पेटी / फीडबॅक' : 'Feedback & Complaints'}
+          </h1>
           <p className="text-gray-600">Manage citizen feedback and complaints</p>
         </div>
         <div className="flex items-center gap-4">
           <div className="text-sm text-gray-600">
             Total: {complaints.length} | 
-            Pending: {complaints.filter(c => c.status === 'pending').length} | 
-            Resolved: {complaints.filter(c => c.status === 'resolved').length}
+            Pending: {pendingCount} | 
+            Resolved: {resolvedCount}
           </div>
         </div>
       </div>
+      )}
 
       {/* Filters */}
       <div className="flex gap-4">

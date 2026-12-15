@@ -175,8 +175,8 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
             </div>
           )}
 
-          {/* Environmental Metrics Dashboard */}
-          <div className="mb-12">
+          {/* Environmental Metrics Dashboard / Green Scoreboard */}
+          <div id="green-scoreboard" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Activity className="h-6 w-6 text-green-600" />
               पर्यावरणीय निर्देशक (Environmental Metrics)
@@ -225,8 +225,9 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
             </div>
           </div>
 
-          {/* Green Initiatives */}
-          <div className="mb-12">
+          {/* Green Initiatives — tree plantation & plastic-free share this list */}
+          <div id="tree-plantation" className="mb-12 scroll-mt-24">
+            <div id="plastic-free" className="scroll-mt-24" />
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Leaf className="h-6 w-6 text-green-600" />
               हरित उपक्रम (Green Initiatives)
@@ -308,7 +309,7 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
           </div>
 
           {/* Waste Management */}
-          <div className="mb-12">
+          <div id="waste" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Recycle className="h-6 w-6 text-purple-600" />
               कचरा व्यवस्थापन (Waste Management)
@@ -370,8 +371,8 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
             </div>
           </div>
 
-          {/* Water Conservation */}
-          <div className="mb-12">
+          {/* Water Conservation / Rainwater & Solar */}
+          <div id="rainwater-solar" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Droplets className="h-6 w-6 text-blue-600" />
               पाणी संवर्धन (Water Conservation)
@@ -419,7 +420,7 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
           </div>
 
           {/* Adopt a Tree */}
-          <div className="mb-12">
+          <div id="adopt-tree" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Star className="h-6 w-6 text-yellow-600" />
               झाड प्रायोजित करा (Adopt a Tree)
@@ -476,8 +477,8 @@ export default async function EnvironmentPage({ params }: EnvironmentPageProps) 
             </div>
           </div>
 
-          {/* Upcoming Events */}
-          <div className="mb-12">
+          {/* Events / Agriculture & Livelihood */}
+          <div id="agriculture" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Calendar className="h-6 w-6 text-indigo-600" />
               आगामी कार्यक्रम (Upcoming Events)

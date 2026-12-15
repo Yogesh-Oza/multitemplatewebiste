@@ -40,7 +40,7 @@ interface JobsPageProps {
 
 async function fetchJobsData(subdomainId: string) {
   try {
-    const [jobs, tenders, programs, fpoGroups, talents, contacts] = await Promise.all([
+    const [jobs, tenders, programs, fpoGroups, talents, contacts, employmentEntries] = await Promise.all([
       prisma.jobOpportunity.findMany({
         where: { subdomainId, isActive: true },
         orderBy: { order: 'asc' }
@@ -63,6 +63,10 @@ async function fetchJobsData(subdomainId: string) {
       }),
       prisma.employmentContactInfo.findMany({
         where: { subdomainId, isActive: true }
+      }),
+      prisma.employment.findMany({
+        where: { subdomainId, isActive: true },
+        orderBy: { order: 'asc' }
       })
     ]);
 
@@ -88,6 +92,7 @@ async function fetchJobsData(subdomainId: string) {
         servicesEn: Array.isArray(t.servicesEn) ? t.servicesEn : []
       })) : villageTalentsDemoData,
       contacts: contacts.length > 0 ? contacts : employmentContactInfoDemoData,
+      employmentEntries,
       isDemo
     };
   } catch (error) {
@@ -99,6 +104,7 @@ async function fetchJobsData(subdomainId: string) {
       fpoGroups: fpoGroupsDemoData,
       talents: villageTalentsDemoData,
       contacts: employmentContactInfoDemoData,
+      employmentEntries: [],
       isDemo: true
     };
   }
@@ -117,7 +123,9 @@ export default async function JobsPage({ params }: JobsPageProps) {
   }
 
   // Fetch dynamic data
-  const { jobs: jobListings, tenders, programs: trainingPrograms, fpoGroups, talents: localTalents, contacts, isDemo } = await fetchJobsData(subdomainData.id);
+  const { jobs: jobListings, tenders, programs: trainingPrograms, fpoGroups, talents: localTalents, contacts, employmentEntries, isDemo } = await fetchJobsData(subdomainData.id);
+  const farmerEntries = employmentEntries.filter((e: { type: string }) => e.type === 'farmer-support');
+  const womenEntries = employmentEntries.filter((e: { type: string }) => e.type === 'women-stories');
 
   // Get contact info for display
   const generalContact = contacts.find((c: any) => c.section === 'general') || contacts.find((c: any) => c.section === 'jobs') || contacts[0];
@@ -154,7 +162,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
           )}
 
           {/* Job Listings */}
-          <div className="mb-12">
+          <div id="jobs-tenders" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Briefcase className="h-6 w-6 text-blue-600" />
               नोकरी संधी (Job Opportunities)
@@ -317,7 +325,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
           </div>
 
           {/* Training Programs */}
-          <div className="mb-12">
+          <div id="youth-training" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <GraduationCap className="h-6 w-6 text-purple-600" />
               प्रशिक्षण कार्यक्रम (Training Programs)
@@ -387,7 +395,8 @@ export default async function JobsPage({ params }: JobsPageProps) {
           </div>
 
           {/* FPO Groups */}
-          <div className="mb-12">
+          <div id="fpo" className="mb-12 scroll-mt-24">
+            <div id="shg-msme" className="scroll-mt-24" />
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Users className="h-6 w-6 text-orange-600" />
               FPO गट (FPO Groups)
@@ -461,7 +470,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
           </div>
 
           {/* Local Talents Directory */}
-          <div className="mb-12">
+          <div id="talent" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Star className="h-6 w-6 text-yellow-600" />
               गाव टॅलेंट डायरेक्टरी (Village Talent Directory)
@@ -531,6 +540,54 @@ export default async function JobsPage({ params }: JobsPageProps) {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Farmer Support */}
+          <div id="farmer-support" className="mb-12 scroll-mt-24">
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">शेतकरी सहाय्य केंद्र</h2>
+            {farmerEntries.length === 0 ? (
+              <p className="text-sm text-gray-500">सध्या नोंदी उपलब्ध नाहीत.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {farmerEntries.map((entry: { id: string; title: string; titleEn: string; description: string; organization: string; link?: string | null }) => (
+                  <div key={entry.id} className="bg-white rounded-lg shadow-md p-6">
+                    <h3 className="text-lg font-semibold text-gray-900">{entry.title}</h3>
+                    <p className="text-sm text-gray-500 mb-2">{entry.titleEn}</p>
+                    <p className="text-sm text-gray-600 mb-2">{entry.organization}</p>
+                    <p className="text-sm text-gray-700">{entry.description}</p>
+                    {entry.link && (
+                      <a href={entry.link} className="text-sm text-blue-600 mt-3 inline-block" target="_blank" rel="noreferrer">
+                        अधिक माहिती
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Women Stories */}
+          <div id="women-stories" className="mb-12 scroll-mt-24">
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">महिला प्रेरणादायी कथा</h2>
+            {womenEntries.length === 0 ? (
+              <p className="text-sm text-gray-500">सध्या नोंदी उपलब्ध नाहीत.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {womenEntries.map((entry: { id: string; title: string; titleEn: string; description: string; organization: string; link?: string | null }) => (
+                  <div key={entry.id} className="bg-white rounded-lg shadow-md p-6">
+                    <h3 className="text-lg font-semibold text-gray-900">{entry.title}</h3>
+                    <p className="text-sm text-gray-500 mb-2">{entry.titleEn}</p>
+                    <p className="text-sm text-gray-600 mb-2">{entry.organization}</p>
+                    <p className="text-sm text-gray-700">{entry.description}</p>
+                    {entry.link && (
+                      <a href={entry.link} className="text-sm text-blue-600 mt-3 inline-block" target="_blank" rel="noreferrer">
+                        अधिक माहिती
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Contact Information */}

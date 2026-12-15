@@ -158,7 +158,7 @@ export default async function EducationPage({ params }: EducationPageProps) {
           )}
 
           {/* Schools Information */}
-          <div className="mb-12">
+          <div id="schools" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <School className="h-6 w-6 text-purple-600" />
               शाळा (Schools)
@@ -230,7 +230,7 @@ export default async function EducationPage({ params }: EducationPageProps) {
           </div>
 
           {/* Scholarships */}
-          <div className="mb-12">
+          <div id="scholarships" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Award className="h-6 w-6 text-green-600" />
               शिष्यवृत्ती योजना (Scholarship Schemes)
@@ -287,7 +287,7 @@ export default async function EducationPage({ params }: EducationPageProps) {
           </div>
 
           {/* Student Achievements */}
-          <div className="mb-12">
+          <div id="student-of-month" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Trophy className="h-6 w-6 text-yellow-600" />
               विद्यार्थी उपलब्धी (Student Achievements)
@@ -341,7 +341,7 @@ export default async function EducationPage({ params }: EducationPageProps) {
           </div>
 
           {/* Career Guidance */}
-          <div className="mb-12">
+          <div id="career" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Target className="h-6 w-6 text-blue-600" />
               करिअर मार्गदर्शन (Career Guidance)
@@ -404,7 +404,7 @@ export default async function EducationPage({ params }: EducationPageProps) {
           </div>
 
           {/* NSS Activities */}
-          <div className="mb-12">
+          <div id="sports-nss" className="mb-12 scroll-mt-24">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Users className="h-6 w-6 text-orange-600" />
               NSS उपक्रम (NSS Activities)
@@ -447,7 +447,8 @@ export default async function EducationPage({ params }: EducationPageProps) {
           </div>
 
           {/* Youth Success Stories */}
-          <div className="mb-12">
+          <div id="success-stories" className="mb-12 scroll-mt-24">
+            <div id="youth-speak" className="scroll-mt-24" />
             <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Lightbulb className="h-6 w-6 text-indigo-600" />
               युवक यशोगाथा (Youth Success Stories)

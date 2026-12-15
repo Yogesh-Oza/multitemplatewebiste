@@ -46,6 +46,20 @@ import { VillageStatisticsAdmin } from '@/components/admin/budget/village-statis
 import { CitizenServicesAdmin } from '@/components/admin/citizen-services/citizen-services-admin';
 import { FeedbackAdmin } from '@/components/admin/citizen-services/feedback-admin';
 import { QRCodeSettingsSection } from '@/components/admin/homepage/qr-code-settings-section';
+import {
+  CulturalHeritageAdmin,
+  type HeritageFocusCategory,
+} from '@/components/admin/culture/cultural-heritage-admin';
+import { ProgramsAdmin } from '@/components/admin/culture/programs-admin';
+import {
+  GalleryAdmin,
+  type GalleryFocusCategory,
+} from '@/components/admin/culture/gallery-admin';
+import { EmploymentSkillAdmin } from '@/components/admin/employment/employment-skill-admin';
+import { EmploymentEntriesAdmin } from '@/components/admin/employment/employment-entries-admin';
+import { EducationYouthAdmin } from '@/components/admin/education/education-youth-admin';
+import { HelplineContactsAdmin } from '@/components/admin/grievance/helpline-contacts-admin';
+import { EnvironmentSustainabilityAdmin } from '@/components/admin/environment/environment-sustainability-admin';
 
 function projectStatusForSub(subSectionId: string): ProjectStatusFilter | undefined {
   if (subSectionId === 'completed-projects') return 'completed';
@@ -210,6 +224,118 @@ export function GrSubsectionEditor({
       return <FeedbackAdmin hidePageHeader />;
     case 'online-tax-qr':
       return <QRCodeSettingsSection />;
+    case 'cultural-heritage': {
+      const catMap: Record<string, HeritageFocusCategory> = {
+        'heritage-sites': 'heritage',
+        'folk-arts': 'folk-arts',
+        homestay: 'homestay',
+        'notable-people': 'notable-people',
+        'local-products': 'local-products',
+      };
+      return (
+        <CulturalHeritageAdmin
+          hidePageHeader
+          focusCategory={catMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'cultural-programs':
+      return <ProgramsAdmin hidePageHeader />;
+    case 'gallery-media': {
+      const catMap: Record<string, GalleryFocusCategory> = {
+        'gaoncha-aawaz': 'gaoncha-aawaz',
+        'virtual-gallery': 'virtual-gallery',
+        'photo-gallery': 'photos',
+        'video-gallery': 'videos',
+        'press-media': 'press',
+        'mini-documentaries': 'mini-docs',
+      };
+      return (
+        <GalleryAdmin
+          hidePageHeader
+          focusCategory={catMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'fpo-groups':
+      return <EmploymentSkillAdmin hidePageHeader focusTab="fpo" />;
+    case 'employment-skill': {
+      const tabMap: Record<string, 'jobs' | 'tenders' | 'training' | 'fpo' | 'talent' | 'all'> = {
+        'jobs-tenders': 'jobs',
+        'shg-msme': 'fpo',
+        'youth-training': 'training',
+        'talent-directory': 'talent',
+      };
+      return (
+        <EmploymentSkillAdmin
+          hidePageHeader
+          focusTab={tabMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'employment-entries':
+      return (
+        <EmploymentEntriesAdmin
+          hidePageHeader
+          focus={subSectionId === 'women-stories' ? 'women-stories' : 'farmer-support'}
+        />
+      );
+    case 'education-youth': {
+      const tabMap: Record<
+        string,
+        'schools' | 'scholarships' | 'achievements' | 'career' | 'nss' | 'youth' | 'contact' | 'all'
+      > = {
+        'schools-performance': 'schools',
+        scholarships: 'scholarships',
+        'career-guidance': 'career',
+        'sports-nss': 'nss',
+        'student-of-month': 'achievements',
+        'youth-speak': 'youth',
+        'success-stories': 'youth',
+      };
+      return (
+        <EducationYouthAdmin
+          hidePageHeader
+          focusTab={tabMap[subSectionId] || 'all'}
+        />
+      );
+    }
+    case 'grievance-inbox': {
+      const focus =
+        subSectionId === 'suggestion-box'
+          ? 'suggestions'
+          : subSectionId === 'monthly-resolution-report'
+            ? 'report'
+            : 'inbox';
+      return <FeedbackAdmin hidePageHeader focus={focus} />;
+    }
+    case 'helpline-contacts':
+      return (
+        <HelplineContactsAdmin
+          hidePageHeader
+          focus={subSectionId === 'escalation-matrix' ? 'escalation' : 'helpline'}
+        />
+      );
+    case 'environment-sustainability': {
+      const tabMap: Record<
+        string,
+        'metrics' | 'initiatives' | 'waste' | 'water' | 'trees' | 'events' | 'contact' | 'all'
+      > = {
+        'tree-plantation': 'initiatives',
+        'plastic-free': 'initiatives',
+        'waste-segregation': 'waste',
+        'rainwater-solar': 'water',
+        'green-scoreboard': 'metrics',
+        'adopt-a-tree': 'trees',
+        'agri-livelihood': 'events',
+      };
+      return (
+        <EnvironmentSustainabilityAdmin
+          hidePageHeader
+          focusTab={tabMap[subSectionId] || 'all'}
+        />
+      );
+    }
     case 'admin-link':
       return (
         <AdminLinkEditor

@@ -51,6 +51,36 @@ const REMAP_PREFIXES = [
   '/api/citizen-services',
   '/api/complaints',
   '/api/qr-code-settings',
+  // Section 9–10
+  '/api/history-cards',
+  '/api/timeline-items',
+  '/api/cultural-heritage',
+  '/api/programs',
+  '/api/gallery',
+  '/api/fpo-groups',
+  '/api/job-opportunities',
+  '/api/tenders',
+  '/api/training-programs',
+  '/api/village-talent',
+  '/api/employment-contact',
+  '/api/employment',
+  // Section 11–12
+  '/api/schools',
+  '/api/scholarship-schemes',
+  '/api/career-guidance',
+  '/api/nss-activities',
+  '/api/student-achievements',
+  '/api/youth-success-stories',
+  '/api/education-contact',
+  '/api/contacts',
+  // Section 13–14
+  '/api/environmental-metrics',
+  '/api/green-initiatives',
+  '/api/waste-management',
+  '/api/water-conservation',
+  '/api/adopted-trees',
+  '/api/environment-events',
+  '/api/environment-contact',
 ];
 
 function remapUrl(raw: string): string {

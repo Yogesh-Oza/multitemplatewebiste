@@ -15,6 +15,9 @@ import { buildDefaultContentTracker } from '@/lib/default-village-content-status
 import { handleSection34Resources } from '@/lib/default-village-content-section34-api';
 import { handleSection56Resources } from '@/lib/default-village-content-section56-api';
 import { handleSection78Resources } from '@/lib/default-village-content-section78-api';
+import { handleSection910Resources } from '@/lib/default-village-content-section910-api';
+import { handleSection1112Resources } from '@/lib/default-village-content-section1112-api';
+import { handleSection1314Resources } from '@/lib/default-village-content-section1314-api';
 import {
   getOrCreateSection3,
   getOrCreateSection4,
@@ -27,6 +30,18 @@ import {
   getOrCreateSection7,
   getOrCreateSection8,
 } from '@/lib/default-village-content-section78';
+import {
+  getOrCreateSection9,
+  getOrCreateSection10,
+} from '@/lib/default-village-content-section910';
+import {
+  getOrCreateSection11,
+  getOrCreateSection12,
+} from '@/lib/default-village-content-section1112';
+import {
+  getOrCreateSection13,
+  getOrCreateSection14,
+} from '@/lib/default-village-content-section1314';
 
 async function requireViewer() {
   const session = await getServerSession(authOptions);
@@ -123,6 +138,12 @@ async function handle(
     const section6 = await getOrCreateSection6(prisma);
     const section7 = await getOrCreateSection7(prisma);
     const section8 = await getOrCreateSection8(prisma);
+    const section9 = await getOrCreateSection9(prisma);
+    const section10 = await getOrCreateSection10(prisma);
+    const section11 = await getOrCreateSection11(prisma);
+    const section12 = await getOrCreateSection12(prisma);
+    const section13 = await getOrCreateSection13(prisma);
+    const section14 = await getOrCreateSection14(prisma);
     const tracker = buildDefaultContentTracker(template, {
       section3: section3.payload,
       section4: section4.payload,
@@ -130,6 +151,12 @@ async function handle(
       section6: section6.payload,
       section7: section7.payload,
       section8: section8.payload,
+      section9: section9.payload,
+      section10: section10.payload,
+      section11: section11.payload,
+      section12: section12.payload,
+      section13: section13.payload,
+      section14: section14.payload,
     });
     const sectionId = new URL(request.url).searchParams.get('sectionId');
     if (sectionId) {
@@ -585,6 +612,36 @@ async function handle(
     requireEditor,
   });
   if (section78) return section78;
+
+  const section910 = await handleSection910Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section910) return section910;
+
+  const section1112 = await handleSection1112Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section1112) return section1112;
+
+  const section1314 = await handleSection1314Resources({
+    prisma,
+    request,
+    path,
+    method,
+    requireViewer,
+    requireEditor,
+  });
+  if (section1314) return section1314;
 
   return NextResponse.json({ error: `Unknown resource: ${path}` }, { status: 404 });
 }

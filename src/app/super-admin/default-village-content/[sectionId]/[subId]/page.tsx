@@ -20,6 +20,12 @@ const TEMPLATE_SECTION_IDS = new Set([
   'infrastructure',
   'budget',
   'citizen-services',
+  'culture',
+  'employment',
+  'education',
+  'grievance',
+  'environment',
+  'gallery',
 ]);
 
 export default function DefaultVillageSubsectionFormPage() {

@@ -49,10 +49,12 @@ export default async function SubdomainHistoryPage({ params }: HistoryPageProps)
 
   return (
     <div className="min-h-screen">
-      <HistorySection 
-        historyCards={subdomainData.historyCards} 
-        timelineItems={timelineItems} 
-      />
+      <div id="history-festivals" className="scroll-mt-24">
+        <HistorySection 
+          historyCards={subdomainData.historyCards} 
+          timelineItems={timelineItems} 
+        />
+      </div>
     </div>
   );
 }

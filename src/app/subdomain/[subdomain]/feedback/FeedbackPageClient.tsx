@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SubdomainValidator } from '@/components/subdomain-validator';
 import { Send, CheckCircle, AlertCircle, Search, FileText, MessageSquare, Clock, TrendingUp, Phone, Mail } from 'lucide-react';
 
@@ -46,12 +46,54 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
   const [isTracking, setIsTracking] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [trackingError, setTrackingError] = useState('');
+  const [submittedCode, setSubmittedCode] = useState('');
+  const [helplineContacts, setHelplineContacts] = useState<
+    Array<{ id: string; type: string; name: string; phone?: string | null; designation?: string | null }>
+  >([]);
+  const [monthlyStats, setMonthlyStats] = useState({ total: 0, resolved: 0, pct: 0 });
+
+  useEffect(() => {
+    fetch('/api/contacts')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        setHelplineContacts(
+          list.filter((c: { type: string }) =>
+            ['helpline', 'whatsapp', 'escalation'].includes(c.type)
+          )
+        );
+      })
+      .catch(() => setHelplineContacts([]));
+
+    fetch('/api/complaints?limit=200')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        const resolved = list.filter(
+          (c: { status: string }) => c.status === 'resolved' || c.status === 'closed'
+        ).length;
+        setMonthlyStats({
+          total: list.length,
+          resolved,
+          pct: list.length ? Math.round((resolved / list.length) * 100) : 0,
+        });
+      })
+      .catch(() => setMonthlyStats({ total: 0, resolved: 0, pct: 0 }));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    // Static submission: simulate success and show message (no API call)
-    setTimeout(() => {
+    setSubmitSuccess(false);
+    try {
+      const response = await fetch('/api/complaints', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+      if (!response.ok) throw new Error('submit failed');
+      const created = await response.json();
+      setSubmittedCode(created.trackingCode || '');
       setSubmitSuccess(true);
       setFormData({
         type: 'complaint',
@@ -60,22 +102,35 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
         citizenName: '',
         phone: '',
         email: '',
-        priority: 'medium'
+        priority: 'medium',
       });
+    } catch {
+      setTrackingError('तक्रार सबमिट करताना त्रुटी आली. पुन्हा प्रयत्न करा.');
+    } finally {
       setIsSubmitting(false);
-    }, 800);
+    }
   };
 
   const handleTracking = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsTracking(true);
     setTrackingError('');
-    // Static tracking: show info message (tracking backend not enabled)
-    setTimeout(() => {
-      setTrackingResult(null);
-      setTrackingError('ऑनलाइन ट्रॅकिंग लवकरच उपलब्ध होईल. कृपया फोन/ईमेल/व्हॉट्सऍपवर संपर्क करा.');
+    setTrackingResult(null);
+    try {
+      const response = await fetch(
+        `/api/complaints/track?code=${encodeURIComponent(trackingCode.trim())}`
+      );
+      if (!response.ok) {
+        setTrackingError('या कोडसाठी तक्रार सापडली नाही.');
+        return;
+      }
+      const data = await response.json();
+      setTrackingResult(data);
+    } catch {
+      setTrackingError('ट्रॅकिंग करताना त्रुटी आली.');
+    } finally {
       setIsTracking(false);
-    }, 600);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -169,24 +224,28 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
 
           {/* Submit Form */}
           {activeTab === 'submit' && (
-            <div className="max-w-2xl mx-auto">
+            <div id="complaint-form" className="max-w-2xl mx-auto scroll-mt-24">
+              <div id="suggestions" className="scroll-mt-24" />
               {submitSuccess ? (
                 <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
                   <CheckCircle className="h-12 w-12 text-green-600 mx-auto mb-4" />
                   <h3 className="text-xl font-semibold text-green-800 mb-2">
                     तक्रार यशस्वीरित्या सबमिट झाली!
                   </h3>
-                  <p className="text-green-600">
-                    आपली माहिती नोंदवली आहे. कृपया तातडीच्या प्रकरणांसाठी खालील संपर्कांवर थेट संपर्क साधा.
+                  <p className="text-green-600 mb-4">
+                    आपली माहिती नोंदवली आहे.
+                    {submittedCode ? ` ट्रॅकिंग कोड: ${submittedCode}` : ''}
                   </p>
-                  <div className="mt-4 text-left max-w-lg mx-auto bg-white rounded-lg border border-green-200 p-4">
-                    <h4 className="font-semibold text-green-800 mb-2">पर्यायी संपर्क</h4>
-                    <ul className="text-sm text-green-700 space-y-1">
-                      <li>• ग्रामपंचायत कार्यालय: +91 12345 67890</li>
-                      <li>• ईमेल: grievance@grampanchayat.com</li>
-                      <li>• WhatsApp: +91 98765 43210</li>
-                    </ul>
-                  </div>
+                  <button
+                    type="button"
+                    className="px-4 py-2 bg-green-600 text-white rounded-md"
+                    onClick={() => {
+                      setSubmitSuccess(false);
+                      setSubmittedCode('');
+                    }}
+                  >
+                    नवीन तक्रार
+                  </button>
                 </div>
               ) : (
                 <div className="bg-white rounded-lg shadow-md p-6">
@@ -326,7 +385,7 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
 
           {/* Tracking */}
           {activeTab === 'track' && (
-            <div className="max-w-2xl mx-auto">
+            <div id="status-tracking" className="max-w-2xl mx-auto scroll-mt-24">
               <div className="bg-white rounded-lg shadow-md p-6">
                 <h2 className="text-2xl font-bold text-gray-900 mb-6">
                   तक्रार स्थिती तपासा
@@ -488,16 +547,20 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
                         संपर्क माहिती
                       </h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <p className="text-blue-700"><strong>ग्रामपंचायत कार्यालय:</strong></p>
-                          <p className="text-blue-600">फोन: 022-12345678</p>
-                          <p className="text-blue-600">ईमेल: office@grampanchayat.gov.in</p>
-                        </div>
-                        <div>
-                          <p className="text-blue-700"><strong>तक्रार निवारण अधिकारी:</strong></p>
-                          <p className="text-blue-600">फोन: 022-87654321</p>
-                          <p className="text-blue-600">ईमेल: grievance@grampanchayat.gov.in</p>
-                        </div>
+                        {(helplineContacts.length
+                          ? helplineContacts
+                          : [
+                              { id: 'fallback', type: 'helpline', name: 'ग्रामपंचायत कार्यालय', phone: '—' },
+                            ]
+                        ).map((c) => (
+                          <div key={c.id}>
+                            <p className="text-blue-700">
+                              <strong>{c.name}</strong>
+                              {c.designation ? ` (${c.designation})` : ''}
+                            </p>
+                            <p className="text-blue-600">फोन: {c.phone || '—'}</p>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -505,6 +568,66 @@ export function FeedbackPageClient({ subdomain }: FeedbackPageClientProps) {
               </div>
             </div>
           )}
+
+          <div id="escalation" className="max-w-3xl mx-auto mt-10 scroll-mt-24">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">एस्कलेशन मॅट्रिक्स</h2>
+            <div className="bg-white rounded-lg shadow-md p-6 space-y-3">
+              {helplineContacts.filter((c) => c.type === 'escalation').length === 0 ? (
+                <p className="text-sm text-gray-500">एस्कलेशन संपर्क सध्या उपलब्ध नाहीत.</p>
+              ) : (
+                helplineContacts
+                  .filter((c) => c.type === 'escalation')
+                  .map((c) => (
+                    <div key={c.id} className="flex justify-between text-sm border-b pb-2">
+                      <span>
+                        {c.designation || 'स्तर'} — {c.name}
+                      </span>
+                      <span className="text-gray-600">{c.phone || '—'}</span>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+
+          <div id="helpline" className="max-w-3xl mx-auto mt-10 scroll-mt-24">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">टोल-फ्री / WhatsApp</h2>
+            <div className="bg-white rounded-lg shadow-md p-6 grid md:grid-cols-2 gap-4">
+              {helplineContacts.filter((c) => c.type === 'helpline' || c.type === 'whatsapp')
+                .length === 0 ? (
+                <p className="text-sm text-gray-500">हेल्पलाइन संपर्क सध्या उपलब्ध नाहीत.</p>
+              ) : (
+                helplineContacts
+                  .filter((c) => c.type === 'helpline' || c.type === 'whatsapp')
+                  .map((c) => (
+                    <div key={c.id} className="text-sm">
+                      <p className="font-medium">
+                        {c.name}{' '}
+                        <span className="text-gray-500">({c.type})</span>
+                      </p>
+                      <p className="text-gray-600">{c.phone || '—'}</p>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+
+          <div id="monthly-report" className="max-w-3xl mx-auto mt-10 mb-12 scroll-mt-24">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">मासिक निराकरण अहवाल</h2>
+            <div className="bg-white rounded-lg shadow-md p-6 grid grid-cols-3 gap-4 text-center">
+              <div>
+                <p className="text-2xl font-bold">{monthlyStats.total}</p>
+                <p className="text-sm text-gray-500">एकूण</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold">{monthlyStats.resolved}</p>
+                <p className="text-sm text-gray-500">निराकरण</p>
+              </div>
+              <div>
+                <p className="text-2xl font-bold text-emerald-700">{monthlyStats.pct}%</p>
+                <p className="text-sm text-gray-500">निराकरण %</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </SubdomainValidator>

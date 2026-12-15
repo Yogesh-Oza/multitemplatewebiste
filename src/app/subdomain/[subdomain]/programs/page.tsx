@@ -31,16 +31,18 @@ export default async function SubdomainProgramsPage({ params }: ProgramsPageProp
 
   return (
     <div className="min-h-screen">
-      <ProgramsSection programs={subdomainData.programs.map(program => ({
-        ...program,
-        date: program.date.toISOString(),
-        createdAt: program.createdAt.toISOString(),
-        updatedAt: program.updatedAt.toISOString(),
-        time: program.time || undefined,
-        location: program.location || undefined,
-        category: program.category || undefined,
-        imageUrl: program.imageUrl || undefined
-      }))} />
+      <div id="cultural-programs" className="scroll-mt-24">
+        <ProgramsSection programs={subdomainData.programs.map(program => ({
+          ...program,
+          date: program.date.toISOString(),
+          createdAt: program.createdAt.toISOString(),
+          updatedAt: program.updatedAt.toISOString(),
+          time: program.time || undefined,
+          location: program.location || undefined,
+          category: program.category || undefined,
+          imageUrl: program.imageUrl || undefined
+        }))} />
+      </div>
     </div>
   );
 }

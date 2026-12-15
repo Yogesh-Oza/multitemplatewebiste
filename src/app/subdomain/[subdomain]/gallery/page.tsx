@@ -23,6 +23,17 @@ export default function GalleryPage() {
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState<GalleryItem | null>(null);
   const [selectedVideo, setSelectedVideo] = useState<GalleryItem | null>(null);
+  const [thenNowItems, setThenNowItems] = useState<
+    Array<{
+      id: string;
+      title: string;
+      titleEn?: string;
+      beforeImage: string;
+      afterImage: string;
+      description?: string;
+      isActive?: boolean;
+    }>
+  >([]);
 
   useEffect(() => {
     const fetchGalleryItems = async () => {
@@ -43,8 +54,33 @@ export default function GalleryPage() {
     fetchGalleryItems();
   }, []);
 
+  useEffect(() => {
+    const loadThenNow = async () => {
+      try {
+        const res = await fetch('/api/before-after-gallery', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : data.items || data.gallery || [];
+        setThenNowItems(
+          rows.filter((r: { isActive?: boolean }) => r.isActive !== false)
+        );
+      } catch {
+        // optional block
+      }
+    };
+    loadThenNow();
+  }, []);
+
   const photoItems = useMemo(() => galleryItems.filter((i) => i.type === 'photo'), [galleryItems]);
   const videoItems = useMemo(() => galleryItems.filter((i) => i.type === 'video'), [galleryItems]);
+  const pressItems = useMemo(
+    () => galleryItems.filter((i) => i.category === 'press'),
+    [galleryItems]
+  );
+  const miniDocItems = useMemo(
+    () => galleryItems.filter((i) => i.category === 'mini-docs'),
+    [galleryItems]
+  );
   const counts = useMemo(() => ({ photos: photoItems.length, videos: videoItems.length, total: galleryItems.length }), [photoItems.length, videoItems.length, galleryItems.length]);
 
   return (
@@ -98,14 +134,15 @@ export default function GalleryPage() {
         </div>
       </section>
 
-      {/* Photo grid */}
+      {/* Photo grid / Virtual gallery + §14 photos anchor */}
       <section
-        id="photo-panel"
+        id="photos"
         role="tabpanel"
         aria-labelledby="photo"
         hidden={activeTab !== 'photo'}
-        className="container mx-auto px-4 py-6 sm:py-8"
+        className="container mx-auto px-4 py-6 sm:py-8 scroll-mt-24"
       >
+        <div id="virtual-gallery" className="scroll-mt-24" />
         {loading ? (
           <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -172,14 +209,15 @@ export default function GalleryPage() {
         )}
             </section>
 
-      {/* Video grid */}
+      {/* Video grid / Gaoncha Aawaz + §14 videos anchor */}
       <section
-        id="video-panel"
+        id="videos"
         role="tabpanel"
         aria-labelledby="video"
         hidden={activeTab !== 'video'}
-        className="container mx-auto px-4 py-6 sm:py-8"
+        className="container mx-auto px-4 py-6 sm:py-8 scroll-mt-24"
       >
+        <div id="gaoncha-aawaz" className="scroll-mt-24" />
         {loading ? (
           <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -241,6 +279,97 @@ export default function GalleryPage() {
           </ul>
         )}
             </section>
+
+      {/* Press / Media */}
+      <section id="press" className="container mx-auto px-4 py-8 border-t border-gray-100 scroll-mt-24">
+        <h2 className="text-xl font-bold text-slate-900 mb-4">पत्रकार परिषद / मीडिया कव्हरेज</h2>
+        {pressItems.length === 0 ? (
+          <p className="text-sm text-slate-600">मीडिया कव्हरेज नोंदी लवकरच.</p>
+        ) : (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {pressItems.map((item) => (
+              <li key={item.id} className="list-none rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+                {item.type === 'photo' ? (
+                  <Image
+                    src={item.mediaUrl}
+                    alt={item.title}
+                    width={600}
+                    height={400}
+                    className="h-40 w-full object-cover rounded"
+                  />
+                ) : (
+                  <video src={item.mediaUrl} className="h-40 w-full object-cover rounded" muted playsInline preload="metadata" />
+                )}
+                <h3 className="mt-2 text-sm font-semibold text-slate-900">{item.title}</h3>
+                {item.description ? <p className="text-xs text-slate-600 line-clamp-2">{item.description}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Then & Now */}
+      <section id="then-now" className="container mx-auto px-4 py-8 border-t border-gray-100 scroll-mt-24">
+        <h2 className="text-xl font-bold text-slate-900 mb-4">तेव्हा आणि आता</h2>
+        {thenNowItems.length === 0 ? (
+          <p className="text-sm text-slate-600">तेव्हा/आता तुलना लवकरच.</p>
+        ) : (
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {thenNowItems.map((item) => (
+              <li key={item.id} className="list-none rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+                <h3 className="text-sm font-semibold text-slate-900 mb-3">{item.title}</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">तेव्हा</p>
+                    <Image
+                      src={item.beforeImage}
+                      alt={`${item.title} before`}
+                      width={400}
+                      height={300}
+                      className="h-36 w-full object-cover rounded"
+                    />
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 mb-1">आता</p>
+                    <Image
+                      src={item.afterImage}
+                      alt={`${item.title} after`}
+                      width={400}
+                      height={300}
+                      className="h-36 w-full object-cover rounded"
+                    />
+                  </div>
+                </div>
+                {item.description ? <p className="mt-2 text-xs text-slate-600">{item.description}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Mini documentaries */}
+      <section id="mini-docs" className="container mx-auto px-4 py-8 border-t border-gray-100 scroll-mt-24 mb-10">
+        <h2 className="text-xl font-bold text-slate-900 mb-4">मिनी डॉक्युमेंटरीज</h2>
+        {miniDocItems.length === 0 ? (
+          <p className="text-sm text-slate-600">मिनी डॉक्युमेंटरीज लवकरच.</p>
+        ) : (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {miniDocItems.map((item) => (
+              <li key={item.id} className="list-none rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+                <video
+                  src={item.mediaUrl}
+                  className="h-40 w-full object-cover rounded cursor-pointer"
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onClick={() => setSelectedVideo(item)}
+                />
+                <h3 className="mt-2 text-sm font-semibold text-slate-900">{item.title}</h3>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Image Dialog */}
       {selectedImage && (
