@@ -16,8 +16,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { signOut } from 'next-auth/react';
+import { useMemo, useState } from 'react';
+import { signOut, useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -84,7 +84,17 @@ function isActive(
 export function SuperAdminSidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { data: session } = useSession();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const role = (session?.user as any)?.role as string | undefined;
+  const isActivityViewer = role === 'activity_viewer';
+
+  const visibleNavItems = useMemo(() => {
+    if (isActivityViewer) {
+      return navItems.filter((item) => item.href === '/super-admin/activity-logs');
+    }
+    return navItems;
+  }, [isActivityViewer]);
 
   const Nav = (
     <div className="flex h-full flex-col">
@@ -95,7 +105,9 @@ export function SuperAdminSidebar() {
           </div>
           <div>
             <p className="text-sm font-semibold text-white">MahaGP Admin</p>
-            <p className="text-xs text-slate-400">Super Admin Panel</p>
+            <p className="text-xs text-slate-400">
+              {isActivityViewer ? 'Activity Viewer' : 'Super Admin Panel'}
+            </p>
           </div>
         </div>
       </div>
@@ -104,7 +116,7 @@ export function SuperAdminSidebar() {
         <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Management
         </p>
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const active = isActive(pathname, searchParams, item);
           const Icon = item.icon;
           return (

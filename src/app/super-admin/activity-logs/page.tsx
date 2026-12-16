@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -78,6 +79,12 @@ const MODEL_TYPES = [
 ];
 
 export default function ActivityLogsPage() {
+  const { data: session } = useSession();
+  const role = (session?.user as any)?.role as string | undefined;
+  const isActivityViewer = role === 'activity_viewer';
+  const lockedDistrictName = String((session?.user as any)?.districtName || '');
+  const lockedSubDistrictName = String((session?.user as any)?.subDistrictName || '');
+
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<'excel' | 'csv' | null>(null);
@@ -131,13 +138,15 @@ export default function ActivityLogsPage() {
         if (selectedAction) params.set('action', selectedAction);
         if (selectedModel) params.set('model', selectedModel);
 
-        const selectedDistrictName = districts.find((d) => d.id === selectedDistrictId)?.name;
-        const selectedSubDistrictName = subDistricts.find(
-          (sd) => sd.id === selectedSubDistrictId
-        )?.name;
+        if (!isActivityViewer) {
+          const selectedDistrictName = districts.find((d) => d.id === selectedDistrictId)?.name;
+          const selectedSubDistrictName = subDistricts.find(
+            (sd) => sd.id === selectedSubDistrictId
+          )?.name;
 
-        if (selectedDistrictName) params.set('districtName', selectedDistrictName);
-        if (selectedSubDistrictName) params.set('subDistrictName', selectedSubDistrictName);
+          if (selectedDistrictName) params.set('districtName', selectedDistrictName);
+          if (selectedSubDistrictName) params.set('subDistrictName', selectedSubDistrictName);
+        }
 
         const response = await fetch(`/api/super-admin/activity-logs?${params.toString()}`);
         if (!response.ok) {
@@ -167,6 +176,7 @@ export default function ActivityLogsPage() {
       sortOrder,
       districts,
       subDistricts,
+      isActivityViewer,
     ]
   );
 
@@ -187,13 +197,15 @@ export default function ActivityLogsPage() {
       if (selectedAction) params.set('action', selectedAction);
       if (selectedModel) params.set('model', selectedModel);
 
-      const selectedDistrictName = districts.find((d) => d.id === selectedDistrictId)?.name;
-      const selectedSubDistrictName = subDistricts.find(
-        (sd) => sd.id === selectedSubDistrictId
-      )?.name;
+      if (!isActivityViewer) {
+        const selectedDistrictName = districts.find((d) => d.id === selectedDistrictId)?.name;
+        const selectedSubDistrictName = subDistricts.find(
+          (sd) => sd.id === selectedSubDistrictId
+        )?.name;
 
-      if (selectedDistrictName) params.set('districtName', selectedDistrictName);
-      if (selectedSubDistrictName) params.set('subDistrictName', selectedSubDistrictName);
+        if (selectedDistrictName) params.set('districtName', selectedDistrictName);
+        if (selectedSubDistrictName) params.set('subDistrictName', selectedSubDistrictName);
+      }
 
       const response = await fetch(`/api/super-admin/activity-logs/export?${params.toString()}`);
       if (!response.ok) {
@@ -271,7 +283,11 @@ export default function ActivityLogsPage() {
     <div className="w-full space-y-4">
       <SAPageHeader
         title="Activity Logs"
-        description={`Showing ${logs.length} of ${pagination.total} logs`}
+        description={
+          isActivityViewer && lockedDistrictName
+            ? `Showing ${logs.length} of ${pagination.total} logs · ${lockedDistrictName} / ${lockedSubDistrictName}`
+            : `Showing ${logs.length} of ${pagination.total} logs`
+        }
         actions={
           <>
             <Button onClick={() => handleExport('excel')} disabled={downloading !== null}>
@@ -320,62 +336,77 @@ export default function ActivityLogsPage() {
               onChange={(e) => setUserEmail(e.target.value)}
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-500">District</label>
-            <InfiniteSelect
-              options={districts.map((d) => ({
-                id: d.id,
-                name: d.name,
-                nameMarathi: d.nameMarathi,
-              }))}
-              value={selectedDistrictId}
-              onChange={(value) => {
-                setSelectedDistrictId(value);
-                setSelectedSubDistrictId('');
-                clearSubDistricts();
-                if (value) fetchSubDistricts(value);
-              }}
-              placeholder="Select District"
-              loading={villageLoading.districts}
-              hasMore={villagePagination.districts?.hasMore || false}
-              onLoadMore={() => {
-                const nextPage = (villagePagination.districts?.page || 1) + 1;
-                if (villagePagination.districts?.hasMore) {
-                  fetchDistricts(nextPage, true, districtSearchTerm);
-                }
-              }}
-              searchTerm={districtSearchTerm}
-              onSearchChange={(term) => {
-                setDistrictSearchTerm(term);
-                fetchDistricts(1, false, term);
-              }}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-slate-500">Sub-District</label>
-            <InfiniteSelect
-              options={subDistricts.map((sd) => ({
-                id: sd.id,
-                name: sd.name,
-                nameMarathi: sd.nameMarathi,
-              }))}
-              value={selectedSubDistrictId}
-              onChange={(value) => setSelectedSubDistrictId(value)}
-              placeholder="Select Sub-District"
-              loading={villageLoading.subDistricts}
-              hasMore={villagePagination.subDistricts?.hasMore || false}
-              onLoadMore={() => {
-                if (!selectedDistrictId) return;
-                const nextPage = (villagePagination.subDistricts?.page || 1) + 1;
-                if (villagePagination.subDistricts?.hasMore) {
-                  fetchSubDistricts(selectedDistrictId, nextPage, true);
-                }
-              }}
-              searchTerm={subDistrictSearchTerm}
-              onSearchChange={(term) => setSubDistrictSearchTerm(term)}
-              disabled={!selectedDistrictId}
-            />
-          </div>
+          {isActivityViewer ? (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-500">District</label>
+                <Input value={lockedDistrictName} disabled />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-500">Sub-District</label>
+                <Input value={lockedSubDistrictName} disabled />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-500">District</label>
+                <InfiniteSelect
+                  options={districts.map((d) => ({
+                    id: d.id,
+                    name: d.name,
+                    nameMarathi: d.nameMarathi,
+                  }))}
+                  value={selectedDistrictId}
+                  onChange={(value) => {
+                    setSelectedDistrictId(value);
+                    setSelectedSubDistrictId('');
+                    clearSubDistricts();
+                    if (value) fetchSubDistricts(value);
+                  }}
+                  placeholder="Select District"
+                  loading={villageLoading.districts}
+                  hasMore={villagePagination.districts?.hasMore || false}
+                  onLoadMore={() => {
+                    const nextPage = (villagePagination.districts?.page || 1) + 1;
+                    if (villagePagination.districts?.hasMore) {
+                      fetchDistricts(nextPage, true, districtSearchTerm);
+                    }
+                  }}
+                  searchTerm={districtSearchTerm}
+                  onSearchChange={(term) => {
+                    setDistrictSearchTerm(term);
+                    fetchDistricts(1, false, term);
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-500">Sub-District</label>
+                <InfiniteSelect
+                  options={subDistricts.map((sd) => ({
+                    id: sd.id,
+                    name: sd.name,
+                    nameMarathi: sd.nameMarathi,
+                  }))}
+                  value={selectedSubDistrictId}
+                  onChange={(value) => setSelectedSubDistrictId(value)}
+                  placeholder="Select Sub-District"
+                  loading={villageLoading.subDistricts}
+                  hasMore={villagePagination.subDistricts?.hasMore || false}
+                  onLoadMore={() => {
+                    if (!selectedDistrictId) return;
+                    const nextPage = (villagePagination.subDistricts?.page || 1) + 1;
+                    if (villagePagination.subDistricts?.hasMore) {
+                      fetchSubDistricts(selectedDistrictId, nextPage, true);
+                    }
+                  }}
+                  searchTerm={subDistrictSearchTerm}
+                  onSearchChange={(term) => setSubDistrictSearchTerm(term)}
+                  disabled={!selectedDistrictId}
+                />
+              </div>
+            </>
+          )}
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-500">Action</label>
             <select

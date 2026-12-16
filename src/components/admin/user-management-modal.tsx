@@ -7,20 +7,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { 
-  X, 
-  Eye, 
-  Edit, 
-  Save, 
-  UserPlus, 
+import {
+  X,
+  Eye,
+  Edit,
+  Save,
+  UserPlus,
   AlertTriangle,
-  CheckCircle,
-  Mail,
-  Phone,
-  Calendar,
-  Shield
 } from 'lucide-react';
 import ConfirmationModal from './confirmation-modal';
+import { useVillageData } from '@/hooks/useVillageData';
+import { InfiniteSelect } from '@/components/ui/infinite-select';
 
 interface AdminUser {
   id: string;
@@ -29,6 +26,10 @@ interface AdminUser {
   role: string;
   isActive: boolean;
   subdomainId?: string;
+  districtId?: string | null;
+  districtName?: string | null;
+  subDistrictId?: string | null;
+  subDistrictName?: string | null;
   subdomain?: {
     subdomain: string;
     villageName: string;
@@ -46,33 +47,55 @@ interface UserManagementModalProps {
   subdomains: Array<{ id: string; subdomain: string; villageName: string; status: string }>;
 }
 
+const PLATFORM_CREATE_ROLES = [
+  { value: 'super_admin', label: 'Super Admin' },
+  { value: 'super_admin_viewer', label: 'Super Admin Viewer' },
+  { value: 'activity_viewer', label: 'Activity Viewer' },
+];
+
 export default function UserManagementModal({
   isOpen,
   onClose,
   mode,
   user,
   onUserUpdated,
-  subdomains
+  subdomains,
 }: UserManagementModalProps) {
   const { data: session } = useSession();
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    role: 'admin',
+    role: 'activity_viewer',
     isActive: true,
-    subdomainId: ''
+    subdomainId: '',
+    districtId: '',
+    districtName: '',
+    subDistrictId: '',
+    subDistrictName: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [districtSearchTerm, setDistrictSearchTerm] = useState('');
+  const [subDistrictSearchTerm, setSubDistrictSearchTerm] = useState('');
 
-  // Check if current user can delete (only full super_admin)
+  const {
+    districts,
+    subDistricts,
+    loading: villageLoading,
+    pagination: villagePagination,
+    fetchDistricts,
+    fetchSubDistricts,
+    clearSubDistricts,
+  } = useVillageData();
+
   const currentUserRole = (session?.user as any)?.role;
   const canDeleteUser = currentUserRole === 'super_admin';
-  
-  // Check if the user being edited is a restricted role
-  const isRestrictedUser = user?.role === 'super_admin' || user?.role === 'super_admin_viewer';
+  const isRestrictedUser =
+    user?.role === 'super_admin' || user?.role === 'super_admin_viewer';
+  const isActivityViewerRole = formData.role === 'activity_viewer';
+  const isVillageRole = formData.role === 'admin' || formData.role === 'editor';
 
   useEffect(() => {
     if (mode === 'edit' && user) {
@@ -82,17 +105,29 @@ export default function UserManagementModal({
         password: '',
         role: user.role,
         isActive: user.isActive,
-        subdomainId: user.subdomainId || ''
+        subdomainId: user.subdomainId || '',
+        districtId: user.districtId || '',
+        districtName: user.districtName || '',
+        subDistrictId: user.subDistrictId || '',
+        subDistrictName: user.subDistrictName || '',
       });
+      if (user.role === 'activity_viewer' && user.districtId) {
+        fetchSubDistricts(user.districtId);
+      }
     } else if (mode === 'add') {
       setFormData({
         username: '',
         email: '',
         password: '',
-        role: 'admin',
+        role: 'activity_viewer',
         isActive: true,
-        subdomainId: ''
+        subdomainId: '',
+        districtId: '',
+        districtName: '',
+        subDistrictId: '',
+        subDistrictName: '',
       });
+      clearSubDistricts();
     }
   }, [mode, user]);
 
@@ -102,18 +137,33 @@ export default function UserManagementModal({
     setError('');
 
     try {
-      const url = mode === 'add' 
-        ? '/api/super-admin/users'
-        : `/api/super-admin/users/${user?.id}`;
-      
+      if (formData.role === 'activity_viewer') {
+        if (
+          !formData.districtId ||
+          !formData.districtName ||
+          !formData.subDistrictId ||
+          !formData.subDistrictName
+        ) {
+          throw new Error('Please select district and sub-district for Activity Viewer');
+        }
+      }
+
+      const url =
+        mode === 'add' ? '/api/super-admin/users' : `/api/super-admin/users/${user?.id}`;
       const method = mode === 'add' ? 'POST' : 'PUT';
-      
+
+      const payload = {
+        ...formData,
+        subdomainId:
+          formData.role === 'activity_viewer' ? '' : formData.subdomainId,
+      };
+
       const response = await fetch(url, {
         method,
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
@@ -163,6 +213,17 @@ export default function UserManagementModal({
 
   if (!isOpen) return null;
 
+  const roleBadgeClass =
+    user?.role === 'super_admin'
+      ? 'bg-purple-500'
+      : user?.role === 'super_admin_viewer'
+        ? 'bg-purple-400'
+        : user?.role === 'activity_viewer'
+          ? 'bg-amber-500'
+          : user?.role === 'admin'
+            ? 'bg-blue-500'
+            : 'bg-green-500';
+
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -179,7 +240,8 @@ export default function UserManagementModal({
             <CardDescription>
               {mode === 'view' && 'View user details and information'}
               {mode === 'edit' && 'Update user information and permissions'}
-              {mode === 'add' && 'Create a new admin user'}
+              {mode === 'add' &&
+                'Create a platform user (not a village admin). Activity Viewer sees only Activity Logs for one sub-district.'}
             </CardDescription>
           </div>
           <Button variant="ghost" size="sm" onClick={onClose}>
@@ -208,12 +270,8 @@ export default function UserManagementModal({
                 </div>
                 <div>
                   <Label className="text-sm font-medium text-gray-500">Role</Label>
-                  <Badge className={`mt-1 ${
-                    user.role === 'super_admin' ? 'bg-purple-500' : 
-                    user.role === 'super_admin_viewer' ? 'bg-purple-400' :
-                    user.role === 'admin' ? 'bg-blue-500' : 'bg-green-500'
-                  }`}>
-                    {user.role.replace('_', ' ')}
+                  <Badge className={`mt-1 ${roleBadgeClass}`}>
+                    {user.role.replace(/_/g, ' ')}
                   </Badge>
                 </div>
                 <div>
@@ -222,18 +280,31 @@ export default function UserManagementModal({
                     {user.isActive ? 'Active' : 'Inactive'}
                   </Badge>
                 </div>
-                <div>
-                  <Label className="text-sm font-medium text-gray-500">Subdomain</Label>
-                  <p className="text-lg">
-                    {user.subdomain ? (
-                      <span className="text-blue-600">
-                        {user.subdomain.subdomain}.mahagp.in
-                      </span>
-                    ) : (
-                      <span className="text-gray-400">No subdomain assigned</span>
-                    )}
-                  </p>
-                </div>
+                {user.role === 'activity_viewer' ? (
+                  <>
+                    <div>
+                      <Label className="text-sm font-medium text-gray-500">District</Label>
+                      <p className="text-lg">{user.districtName || '—'}</p>
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium text-gray-500">Sub-District</Label>
+                      <p className="text-lg">{user.subDistrictName || '—'}</p>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <Label className="text-sm font-medium text-gray-500">Subdomain</Label>
+                    <p className="text-lg">
+                      {user.subdomain ? (
+                        <span className="text-blue-600">
+                          {user.subdomain.subdomain}.mahagp.in
+                        </span>
+                      ) : (
+                        <span className="text-gray-400">No subdomain assigned</span>
+                      )}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <Label className="text-sm font-medium text-gray-500">Created</Label>
                   <p className="text-lg">{new Date(user.createdAt).toLocaleDateString()}</p>
@@ -282,39 +353,149 @@ export default function UserManagementModal({
                   <select
                     id="role"
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    onChange={(e) => {
+                      const nextRole = e.target.value;
+                      setFormData({
+                        ...formData,
+                        role: nextRole,
+                        subdomainId: nextRole === 'activity_viewer' ? '' : formData.subdomainId,
+                        districtId: nextRole === 'activity_viewer' ? formData.districtId : '',
+                        districtName: nextRole === 'activity_viewer' ? formData.districtName : '',
+                        subDistrictId: nextRole === 'activity_viewer' ? formData.subDistrictId : '',
+                        subDistrictName:
+                          nextRole === 'activity_viewer' ? formData.subDistrictName : '',
+                      });
+                      if (nextRole !== 'activity_viewer') clearSubDistricts();
+                    }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                     disabled={loading}
                   >
-                    <option value="admin">Admin</option>
-                    <option value="editor">Editor</option>
-                    <option value="super_admin">Super Admin</option>
-                    <option value="super_admin_viewer">Super Admin Viewer</option>
+                    {mode === 'add'
+                      ? PLATFORM_CREATE_ROLES.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))
+                      : (
+                          <>
+                            {PLATFORM_CREATE_ROLES.map((r) => (
+                              <option key={r.value} value={r.value}>
+                                {r.label}
+                              </option>
+                            ))}
+                            {isVillageRole && (
+                              <>
+                                <option value="admin">Admin (village)</option>
+                                <option value="editor">Editor (village)</option>
+                              </>
+                            )}
+                          </>
+                        )}
                   </select>
                 </div>
-                <div>
-                  <Label htmlFor="subdomainId">Subdomain</Label>
-                  <select
-                    id="subdomainId"
-                    value={formData.subdomainId}
-                    onChange={(e) => setFormData({ ...formData, subdomainId: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    disabled={loading}
-                  >
-                    <option value="">No subdomain</option>
-                    {subdomains.map((subdomain) => (
-                      <option key={subdomain.id} value={subdomain.id}>
-                        {subdomain.subdomain}.mahagp.in - {subdomain.villageName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
+                {isActivityViewerRole ? (
+                  <>
+                    <div>
+                      <Label>District</Label>
+                      <InfiniteSelect
+                        options={districts.map((d) => ({
+                          id: d.id,
+                          name: d.name,
+                          nameMarathi: d.nameMarathi,
+                        }))}
+                        value={formData.districtId}
+                        onChange={(value) => {
+                          const selected = districts.find((d) => d.id === value);
+                          setFormData({
+                            ...formData,
+                            districtId: value,
+                            districtName: selected?.name || '',
+                            subDistrictId: '',
+                            subDistrictName: '',
+                          });
+                          clearSubDistricts();
+                          if (value) fetchSubDistricts(value);
+                        }}
+                        placeholder="Select District"
+                        loading={villageLoading.districts}
+                        hasMore={villagePagination.districts?.hasMore || false}
+                        onLoadMore={() => {
+                          const nextPage = (villagePagination.districts?.page || 1) + 1;
+                          if (villagePagination.districts?.hasMore) {
+                            fetchDistricts(nextPage, true, districtSearchTerm);
+                          }
+                        }}
+                        searchTerm={districtSearchTerm}
+                        onSearchChange={(term) => {
+                          setDistrictSearchTerm(term);
+                          fetchDistricts(1, false, term);
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <Label>Sub-District</Label>
+                      <InfiniteSelect
+                        options={subDistricts.map((sd) => ({
+                          id: sd.id,
+                          name: sd.name,
+                          nameMarathi: sd.nameMarathi,
+                        }))}
+                        value={formData.subDistrictId}
+                        onChange={(value) => {
+                          const selected = subDistricts.find((sd) => sd.id === value);
+                          setFormData({
+                            ...formData,
+                            subDistrictId: value,
+                            subDistrictName: selected?.name || '',
+                          });
+                        }}
+                        placeholder="Select Sub-District"
+                        loading={villageLoading.subDistricts}
+                        hasMore={villagePagination.subDistricts?.hasMore || false}
+                        onLoadMore={() => {
+                          if (!formData.districtId) return;
+                          const nextPage = (villagePagination.subDistricts?.page || 1) + 1;
+                          if (villagePagination.subDistricts?.hasMore) {
+                            fetchSubDistricts(formData.districtId, nextPage, true);
+                          }
+                        }}
+                        searchTerm={subDistrictSearchTerm}
+                        onSearchChange={(term) => setSubDistrictSearchTerm(term)}
+                        disabled={!formData.districtId || loading}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <Label htmlFor="subdomainId">Subdomain</Label>
+                    <select
+                      id="subdomainId"
+                      value={formData.subdomainId}
+                      onChange={(e) =>
+                        setFormData({ ...formData, subdomainId: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      disabled={loading}
+                    >
+                      <option value="">No subdomain</option>
+                      {subdomains.map((subdomain) => (
+                        <option key={subdomain.id} value={subdomain.id}>
+                          {subdomain.subdomain}.mahagp.in - {subdomain.villageName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div className="flex items-center space-x-2">
                   <input
                     type="checkbox"
                     id="isActive"
                     checked={formData.isActive}
-                    onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                    onChange={(e) =>
+                      setFormData({ ...formData, isActive: e.target.checked })
+                    }
                     disabled={loading}
                     className="rounded"
                   />
@@ -350,7 +531,6 @@ export default function UserManagementModal({
         </CardContent>
       </Card>
 
-      {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={showDeleteConfirmation}
         onClose={() => setShowDeleteConfirmation(false)}

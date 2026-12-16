@@ -745,10 +745,15 @@ model AdminUser {
   username                  String        @unique
   email                     String        @unique
   password                  String
-  role                      String        @default("admin") // super_admin, super_admin_viewer, admin, editor
+  role                      String        @default("admin") // super_admin, super_admin_viewer, activity_viewer, admin, editor
   isActive                  Boolean       @default(true)
   subdomainId               String?       @db.ObjectId
   subdomain                 Subdomain?    @relation(fields: [subdomainId], references: [id])
+  // Scoped location for activity_viewer (district + sub-district only)
+  districtId                String?       @db.ObjectId
+  districtName              String?
+  subDistrictId             String?       @db.ObjectId
+  subDistrictName           String?
   passwordResetToken        String?
   passwordResetTokenExpiry  DateTime?
   activityLogs              ActivityLog[]

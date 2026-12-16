@@ -4,16 +4,27 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { generateActivityLogsExcel } from '@/lib/activity-logs-excel-export';
 import { generateActivityLogsCsv } from '@/lib/activity-logs-csv-export';
+import {
+  canAccessActivityLogs,
+  getActivityViewerScope,
+} from '@/lib/auth-helpers';
 
 export async function GET(request: NextRequest) {
   try {
-    // Check authentication and super admin role
     const session = await getServerSession(authOptions);
-    
-    if (!session?.user || (session.user as any).role !== 'super_admin') {
+
+    if (!canAccessActivityLogs(session)) {
       return NextResponse.json(
         { error: 'Unauthorized - Super admin access required' },
         { status: 401 }
+      );
+    }
+
+    const scope = getActivityViewerScope(session);
+    if (session && (session.user as any)?.role === 'activity_viewer' && !scope) {
+      return NextResponse.json(
+        { error: 'Activity viewer is not assigned to a district / sub-district' },
+        { status: 403 }
       );
     }
 
@@ -25,12 +36,17 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('userId');
     const userEmail = searchParams.get('userEmail');
     const userName = searchParams.get('userName');
-    const districtName = searchParams.get('districtName');
-    const subDistrictName = searchParams.get('subDistrictName');
+    let districtName = searchParams.get('districtName');
+    let subDistrictName = searchParams.get('subDistrictName');
     const action = searchParams.get('action');
     const model = searchParams.get('model');
     const subdomainId = searchParams.get('subdomainId');
     const format = searchParams.get('format') === 'csv' ? 'csv' : 'excel';
+
+    if (scope) {
+      districtName = scope.districtName;
+      subDistrictName = scope.subDistrictName;
+    }
 
     // Build where clause (same as GET route)
     const where: any = {};

@@ -136,6 +136,10 @@ interface AdminUser {
   role: string;
   isActive: boolean;
   subdomainId?: string;
+  districtId?: string | null;
+  districtName?: string | null;
+  subDistrictId?: string | null;
+  subDistrictName?: string | null;
   subdomain?: {
     subdomain: string;
     villageName: string;
@@ -708,6 +712,7 @@ export default function SuperAdminPage() {
     switch (role) {
       case 'super_admin': return 'bg-purple-500';
       case 'super_admin_viewer': return 'bg-purple-400';
+      case 'activity_viewer': return 'bg-amber-500';
       case 'admin': return 'bg-blue-500';
       case 'editor': return 'bg-green-500';
       default: return 'bg-gray-500';
@@ -1731,6 +1736,18 @@ export default function SuperAdminPage() {
         {/* Users Tab */}
         {activeTab === 'users' && (
           <div className="space-y-4">
+              <SAPageHeader
+                title="Users"
+                description="Create platform users (Super Admin, Viewer, Activity Viewer). Village admins are created with subdomains."
+                actions={
+                  canDelete ? (
+                    <Button onClick={() => openUserModal('add')}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Add User
+                    </Button>
+                  ) : null
+                }
+              />
               <SAFilters>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <div className="flex-1">
@@ -1753,6 +1770,7 @@ export default function SuperAdminPage() {
                     <option value="all">All Roles</option>
                     <option value="super_admin">Super Admin</option>
                     <option value="super_admin_viewer">Super Admin Viewer</option>
+                    <option value="activity_viewer">Activity Viewer</option>
                     <option value="admin">Admin</option>
                     <option value="editor">Editor</option>
                   </select>
@@ -1775,7 +1793,7 @@ export default function SuperAdminPage() {
                     <tr>
                       <SATh>User</SATh>
                       <SATh>Role</SATh>
-                      <SATh>Subdomain</SATh>
+                      <SATh>Scope</SATh>
                       <SATh>Status</SATh>
                       <SATh>Created</SATh>
                       <SATh>Actions</SATh>
@@ -1790,11 +1808,16 @@ export default function SuperAdminPage() {
                         </SATd>
                         <SATd>
                           <Badge className={getRoleColor(user.role)}>
-                            {user.role.replace('_', ' ')}
+                            {user.role.replace(/_/g, ' ')}
                           </Badge>
                         </SATd>
                         <SATd>
-                          {user.subdomain ? (
+                          {user.role === 'activity_viewer' ? (
+                            <span className="text-slate-600">
+                              {user.districtName || '—'}
+                              {user.subDistrictName ? ` / ${user.subDistrictName}` : ''}
+                            </span>
+                          ) : user.subdomain ? (
                             <span className="text-slate-600">
                               {user.subdomain.subdomain}.mahagp.in
                             </span>

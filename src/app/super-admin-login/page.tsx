@@ -39,6 +39,9 @@ export default function SuperAdminLoginPage() {
         if (role === 'super_admin' || role === 'super_admin_viewer') {
           toast.success('Login successful');
           router.push('/super-admin');
+        } else if (role === 'activity_viewer') {
+          toast.success('Login successful');
+          router.push('/super-admin/activity-logs');
         } else {
           toast.error('Access denied. Super admin privileges required.');
           await signIn('credentials', {

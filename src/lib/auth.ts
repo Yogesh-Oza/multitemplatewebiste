@@ -103,6 +103,10 @@ export const authOptions: NextAuthOptions = {
             role: adminUser.role,
             subdomainId: adminUser.subdomainId ?? undefined,
             subdomain: adminUser.subdomain?.subdomain ?? undefined,
+            districtId: (adminUser as any).districtId ?? undefined,
+            districtName: (adminUser as any).districtName ?? undefined,
+            subDistrictId: (adminUser as any).subDistrictId ?? undefined,
+            subDistrictName: (adminUser as any).subDistrictName ?? undefined,
           } as any;
         } catch (error) {
           console.error('❌ Authentication error:', error);
@@ -118,6 +122,10 @@ export const authOptions: NextAuthOptions = {
         token.role = (user as any).role;
         token.subdomainId = (user as any).subdomainId;
         token.subdomain = (user as any).subdomain;
+        token.districtId = (user as any).districtId;
+        token.districtName = (user as any).districtName;
+        token.subDistrictId = (user as any).subDistrictId;
+        token.subDistrictName = (user as any).subDistrictName;
       }
       return token;
     },
@@ -127,6 +135,10 @@ export const authOptions: NextAuthOptions = {
         (session.user as any).role = (token as any).role;
         (session.user as any).subdomainId = (token as any).subdomainId;
         (session.user as any).subdomain = (token as any).subdomain;
+        (session.user as any).districtId = (token as any).districtId;
+        (session.user as any).districtName = (token as any).districtName;
+        (session.user as any).subDistrictId = (token as any).subDistrictId;
+        (session.user as any).subDistrictName = (token as any).subDistrictName;
       }
       return session;
     },

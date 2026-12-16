@@ -24,17 +24,31 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protect super admin routes
-  const isSuperAdmin = pathname.startsWith('/super-admin');
+  const isSuperAdminRoute = pathname.startsWith('/super-admin');
   const isSuperAdminLogin = pathname === '/super-admin-login';
 
-  if (isSuperAdmin && !isSuperAdminLogin) {
+  if (isSuperAdminRoute && !isSuperAdminLogin) {
     const token = await readToken();
     const role = (token as any)?.role;
-    if (!token || (role !== 'super_admin' && role !== 'super_admin_viewer')) {
+    const allowedRoles = ['super_admin', 'super_admin_viewer', 'activity_viewer'];
+    if (!token || !allowedRoles.includes(role)) {
       const url = request.nextUrl.clone();
       url.pathname = '/super-admin-login';
       url.searchParams.set('callbackUrl', request.nextUrl.pathname);
       return NextResponse.redirect(url);
+    }
+
+    // Activity viewers may only access Activity Logs
+    if (role === 'activity_viewer') {
+      const allowed =
+        pathname === '/super-admin/activity-logs' ||
+        pathname.startsWith('/super-admin/activity-logs/');
+      if (!allowed) {
+        const url = request.nextUrl.clone();
+        url.pathname = '/super-admin/activity-logs';
+        url.search = '';
+        return NextResponse.redirect(url);
+      }
     }
   }
 
